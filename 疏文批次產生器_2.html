@@ -791,6 +791,13 @@ footer {
         🎯 選擇要產出的項目類別（預設只勾「法會」+「斗燈」）：
       </div>
       <div id="group-selector" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+      <div id="pudu-mode" style="margin-top:10px;font-size:13px;line-height:1.7;color:var(--ink)">
+        <b>普桌疏文版本：</b>
+        <label style="margin-right:10px;white-space:nowrap"><input type="radio" name="pudu" value="auto" checked onchange="setPuduMode(this.value)" style="width:auto;min-width:0;margin:0 4px 0 0;padding:0;vertical-align:middle;display:inline-block"> 自動</label>
+        <label style="margin-right:10px;white-space:nowrap"><input type="radio" name="pudu" value="一般" onchange="setPuduMode(this.value)" style="width:auto;min-width:0;margin:0 4px 0 0;padding:0;vertical-align:middle;display:inline-block"> 一般普渡</label>
+        <label style="white-space:nowrap"><input type="radio" name="pudu" value="中元" onchange="setPuduMode(this.value)" style="width:auto;min-width:0;margin:0 4px 0 0;padding:0;vertical-align:middle;display:inline-block"> 中元普渡</label>
+        <div id="pudu-hint" style="color:var(--ink-soft);font-size:12px"></div>
+      </div>
       <div style="margin-top:10px;font-size:12px;color:var(--ink-soft);line-height:1.6;">
         💡 <strong>還陰債、祭改、普桌</strong>需要時再勾選 — Excel 中不勾選的工作表也不會處理。<br>
         💡 同一個 Excel 含多個月、多種類別時，**只有勾選的類別**會產出疏文。
@@ -2697,6 +2704,53 @@ function toggleGroup(name) {
   checkReady();
 }
 
+//============== 普桌：一般普渡／中元普渡 ==============
+let PUDU_MODE = 'auto';
+try { PUDU_MODE = localStorage.getItem('pudu_mode') || 'auto'; } catch(e) {}
+function puduEffective(month) {
+  if (PUDU_MODE === '一般' || PUDU_MODE === '中元') return PUDU_MODE;
+  const m = (month || '').trim();
+  return /^(柒|七|7|07)$/.test(m) ? '中元' : '一般';   // 自動：立疏農曆月是七月才用中元版
+}
+function puduHint() {
+  const el = document.getElementById('pudu-hint'); if (!el) return;
+  const mEl = document.getElementById('ritual_month');
+  const eff = puduEffective(mEl ? mEl.value : '');
+  el.textContent = eff === '中元'
+    ? '這次會用「中元普渡」原本的內文（保留「慶讚中元」）。'
+    : '這次會用「一般普渡」：自動拿掉兩處「慶讚中元」。' + (PUDU_MODE === 'auto' ? '（立疏月是農曆七月時會自動改用中元版）' : '');
+}
+function setPuduMode(v) {
+  PUDU_MODE = v; try { localStorage.setItem('pudu_mode', v); } catch(e) {}
+  puduHint();
+}
+function initPuduMode() {
+  document.querySelectorAll('input[name="pudu"]').forEach(r => { r.checked = (r.value === PUDU_MODE); });
+  const mEl = document.getElementById('ritual_month'); if (mEl) mEl.addEventListener('input', puduHint);
+  puduHint();
+}
+// 把一段文字（可能跨好幾個 <w:t>）整段刪掉，不動字型
+function removePhraseXml(xml, phrase) {
+  const pattern = /(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g;
+  const nodes = []; let m;
+  while ((m = pattern.exec(xml)) !== null) nodes.push({ start: m.index, end: m.index + m[0].length, open: m[1], text: m[2], close: m[3] });
+  let full = ''; const map = [];
+  nodes.forEach((n, ni) => { for (let ci = 0; ci < n.text.length; ci++) map.push([ni, ci]); full += n.text; });
+  const del = new Set();
+  let pos = full.indexOf(phrase);
+  while (pos >= 0) { for (let k = pos; k < pos + phrase.length; k++) del.add(k); pos = full.indexOf(phrase, pos + phrase.length); }
+  if (!del.size) return xml;
+  const keep = nodes.map(n => n.text.split(''));
+  [...del].forEach(k => { const [ni, ci] = map[k]; keep[ni][ci] = null; });
+  let out = xml;
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const t = keep[i].filter(c => c !== null).join('');
+    if (t === nodes[i].text) continue;
+    out = out.substring(0, nodes[i].start) + nodes[i].open + t + nodes[i].close + out.substring(nodes[i].end);
+  }
+  return out;
+}
+
 //============== 替換 docx 文字 ==============
 function replaceInWordXml(xml, replacements) {
   const pattern = /(<w:t(?:\s[^>]*)?>)([^<]*)(<\/w:t>)/g;
@@ -2991,6 +3045,11 @@ async function generateOneDocxXml(row, fixedSettings) {
   }
   
   let result = replaceInWordXml(xml, replacements);
+
+  // 普桌：一般普渡要把「慶讚中元」拿掉（只有中元普渡才能用）— 2026-11-25 K 定
+  if (row.template === '20祈安普度牒文' && puduEffective(fixedSettings.ritual_month) === '一般') {
+    result = removePhraseXml(result, '慶讚中元');
+  }
   
   // 天赦日特殊處理: 「萬寶金 X 盒 」整段不顯示 (只保留「天赦金 X 份」)
   // 註: 此時 result 內的「萬寶金 X 盒」已被填上實際數字
@@ -3290,6 +3349,7 @@ async function generateAll() {
 
 //============== 啟動 ==============
 window.addEventListener('load', async () => {
+  try { initPuduMode(); } catch(e) {}
   const saved = await loadTemplatesFromDB();
   for (const t of saved) loadedTemplates[t.name] = { buffer: t.buffer, size: t.size };
   
@@ -3297,6 +3357,7 @@ window.addEventListener('load', async () => {
   if (savedFixed) {
     if (savedFixed.ritual_year) document.getElementById('ritual_year').value = savedFixed.ritual_year;
     if (savedFixed.ritual_month) document.getElementById('ritual_month').value = savedFixed.ritual_month;
+    try { puduHint(); } catch(e) {}
     if (savedFixed.ritual_day) document.getElementById('ritual_day').value = savedFixed.ritual_day;
     if (savedFixed.count) document.getElementById('count').value = savedFixed.count;
     if (savedFixed.seal_count) document.getElementById('seal_count').value = savedFixed.seal_count;
