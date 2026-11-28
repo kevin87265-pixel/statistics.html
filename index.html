@@ -1959,6 +1959,18 @@ function loadTeachers(cb){
     }
   }).catch(()=>{}).then(()=>{ clearTimeout(slow); fin(); });
 }
+/* 2026-11-29 同一組登入：積點系統登入過，這裡就不用再登入 */
+function ssoFromPoints(){
+  let mt='';try{mt=localStorage.getItem('miiragic_token')||''}catch(e){}
+  if(!mt||typeof window.FD_RPC!=='function'||secGet('sso_tried'))return false;
+  secSet('sso_tried','1');
+  window.FD_RPC('fd_login_mg',{p_mg_token:mt}).then(function(d){
+    if(d&&d.ok&&d.token&&TBYNAME[d.name]){ secSet('sec_tok',d.token); secSet('sec_who',d.name); secSet('sec_admin',d.admin?'1':'');
+      try{localStorage.xlUser=d.name}catch(e){} document.getElementById('login').style.display='none'; enterApp(d.name); }
+    else { const _sel=document.getElementById('loginTeacher'); let sv='';try{sv=localStorage.xlUser||''}catch(e){} if(sv&&TBYNAME[sv]&&_sel)_sel.value=sv; document.getElementById('login').style.display=''; }
+  }).catch(function(){ document.getElementById('login').style.display=''; });
+  return true;
+}
 function init(){
   if(!API_URL)document.getElementById('setupNote').innerHTML='<div class="banner info">⚙ 尚未設定後端網址：請先部署 Code.gs，把 /exec 網址貼到本檔 API_URL。</div>';
   fillMonths();
@@ -1969,6 +1981,7 @@ function init(){
     document.getElementById('loginTeacher').innerHTML=TEACHERS.map(t=>`<option value="${t.name}">${t.no}　${t.name}</option>`).join('');
     let saved=null;try{saved=localStorage.xlUser}catch(e){}
     if(saved&&TBYNAME[saved]&&secGet('sec_tok'))enterApp(saved);
+    else if(ssoFromPoints())return;
     else{ const _sel=document.getElementById('loginTeacher'); if(saved&&TBYNAME[saved]&&_sel)_sel.value=saved;
           document.getElementById('login').style.display=''; }
   });
@@ -2002,6 +2015,7 @@ function doLogin(){
 }
 function enterApp(name){
   TEACHER=name;const t=TBYNAME[name];
+  try{ const _tk=secGet('sec_tok'); if(_tk&&secGet('sec_admin')!=='1'&&secGet('sec_who')===name) localStorage.setItem('fd_tok',_tk); }catch(e){}
   document.getElementById('app').style.display='';
   document.getElementById('whoBadge').style.display='';
   document.getElementById('whoBadge').textContent='👤 '+(t?t.no+'　':'')+name;
@@ -2055,7 +2069,7 @@ function saveMyPw(){
 }
 document.addEventListener('keydown',e=>{ const m=document.getElementById('mypw'); if(!m||!m.classList.contains('show')) return; if(e.key==='Escape') closeMyPw(); if(e.key==='Enter') saveMyPw(); });
 
-function logout(){secSet('sec_tok','');try{localStorage.removeItem('xlUser')}catch(e){}location.reload();}
+function logout(){secSet('sec_tok','');try{localStorage.removeItem('xlUser');localStorage.removeItem('fd_tok');localStorage.removeItem('miiragic_token');sessionStorage.removeItem('miiragic_token');}catch(e){}location.reload();}
 
 function buildTabs(){document.getElementById('tabs').innerHTML=CATS_ORDER.filter(c=>catOpen(c)).map(c=>`<button class="tab" data-c="${c}" onclick="selectCat('${c}')">${c}</button>`).join('');}
 function selectCat(c){if(EDIT.id&&EDIT.cat!==c)cancelEdit(true);CURCAT=c;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.c===c));document.getElementById('formSub').textContent=CATDESC[c]||'';renderForm();}
