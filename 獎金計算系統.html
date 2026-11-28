@@ -308,7 +308,7 @@ ul.orgtree>li::before,ul.orgtree>li::after{border:none}
   <details style="margin-bottom:8px"><summary class="mut" style="cursor:pointer;font-size:13px">或貼上文字名單</summary>
   <textarea id="coursePaste" placeholder="羅文勳	連之庭	八字進階	4878&#10;陳捷容	周沁	塔羅初階	1840" style="width:100%;min-height:64px;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;margin-top:6px"></textarea>
   <button class="btn ghost" onclick="importCourse()" style="margin-top:6px">⬆ 解析貼上的名單</button></details>
-  <div style="margin-bottom:6px"><button class="btn ghost" onclick="addCourseRow()">＋ 新增一列</button></div>
+  <div style="margin-bottom:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn ghost" onclick="addCourseRow()">＋ 新增一列</button><button class="btn ghost" onclick="importCourseFromStudent()">📥 從學員系統帶入這個月</button><span id="stuImpMsg" class="mut" style="font-size:13px"></span></div>
   <div class="tbl-scroll"><table id="courseTbl"></table></div>
   <h3 style="font-family:Noto Serif TC;color:var(--gold2);margin:16px 0 6px;font-size:15px">講師費 / 助教費</h3>
   <div class="tbl-scroll" style="max-width:420px"><table id="feeTbl"></table></div>
@@ -955,6 +955,33 @@ function renderCourse(){const tb=document.getElementById('courseTbl');if(!tb)ret
     <td><button class="xbtn" onclick="delCourse(${i})">✕</button></td></tr>`;});
   const tot=(CFG.courseShares||[]).reduce((s,c)=>s+(+c.amt||0),0);
   h+=`</tbody><tfoot><tr><td colspan="3">合計</td><td>${fmt(tot)}</td><td></td></tr></tfoot>`;tb.innerHTML=h;}
+/* 2026-11-29 從學員系統（已報到的課程）帶入課程分潤 */
+function parseRatio(t){t=(t||'').trim();if(!t)return null;if(/一半|各半|平分|對分/.test(t))return 0.5;
+  const N={'零':0,'一':1,'二':2,'兩':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
+  const num=x=>/^\d+(\.\d+)?$/.test(x)?parseFloat(x):(x.length===1&&N[x]!==undefined?N[x]:(x==='十'?10:NaN));
+  const m=t.match(/^\s*([0-9.]+|[零一二兩三四五六七八九十])\s*[比:：\/]\s*([0-9.]+|[零一二兩三四五六七八九十])\s*$/);
+  if(m){const a=num(m[1]),b=num(m[2]);if(a>=0&&b>=0&&a+b>0)return a/(a+b);}
+  const pc=t.match(/^([0-9.]+)\s*%$/);if(pc)return Math.min(1,parseFloat(pc[1])/100);return null;}
+async function importCourseFromStudent(){const msg=document.getElementById('stuImpMsg');const say=(t,c)=>{msg.textContent=t;msg.style.color=c||'';};
+  let tk='';try{tk=sessionStorage.getItem('sec_tok')||''}catch(e){}
+  if(!tk||typeof FD_RPC!=='function'){say('請先登入再帶入','#c0392b');return;}
+  say('讀取中…');
+  let d;try{d=await FD_RPC('fd_course_perf',{p_token:tk,p_month:MONTH});}catch(e){say('❌ 讀不到,請檢查網路','#c0392b');return;}
+  if(!d||!d.ok){say('❌ '+((d&&d.error)||'讀不到'),'#c0392b');return;}
+  const rows=(d.rows||[]).filter(r=>(+r.share||0)>0);
+  if(!rows.length){say(MONTH+' 學員系統還沒有已報到、要分潤的課程');return;}
+  const add=[];let odd=0;
+  rows.forEach(r=>{const amt=+r.share||0,ref=r.referrer||'(未填推薦人)',cn=r.courseName||r.course||'';
+    if(r.second){const k=parseRatio(r.ratio);
+      if(k===null){odd++;add.push({sponsor:ref,student:(r.student||'')+'(比例待確認:'+(r.ratio||'未填')+',二推 '+r.second+')',course:cn,amt});}
+      else{const a1=Math.round(amt*k);add.push({sponsor:ref,student:r.student||'',course:cn,amt:a1});if(amt-a1>0)add.push({sponsor:r.second,student:(r.student||'')+'(二推)',course:cn,amt:amt-a1});}}
+    else add.push({sponsor:ref,student:r.student||'',course:cn,amt});});
+  const key=c=>c.sponsor+'|'+c.student.replace(/\(.*$/,'')+'|'+c.course;
+  const have=new Set((CFG.courseShares||[]).map(key));const fresh=add.filter(c=>!have.has(key(c)));
+  if(!fresh.length){say('學員系統的 '+rows.length+' 筆都已經在表裡了','#1e8449');return;}
+  if(!confirm('從學員系統找到 '+fresh.length+' 筆新的課程分潤,要加進下表嗎?'+(odd?'\n（其中 '+odd+' 筆二推比例看不懂,先全算給第一推薦人,請手動調整）':'')))return;
+  CFG.courseShares=(CFG.courseShares||[]).concat(fresh);syncCoursePV();renderCourse();try{renderSettings()}catch(e){}
+  say('✅ 已帶入 '+fresh.length+' 筆'+(odd?'（'+odd+' 筆比例待確認）':''),'#1e8449');}
 function setCourse(i,k,v){CFG.courseShares[i][k]=k==='amt'?(parseFloat(v)||0):(v||'').trim();syncCoursePV();renderCourse();}
 function delCourse(i){CFG.courseShares.splice(i,1);syncCoursePV();renderCourse();renderSettings();}
 function addCourseRow(){CFG.courseShares=CFG.courseShares||[];CFG.courseShares.push({sponsor:'',student:'',course:'',amt:0});renderCourse();}
