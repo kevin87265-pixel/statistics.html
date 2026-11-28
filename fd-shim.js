@@ -156,6 +156,12 @@
       var u=await rpc('fd_rows_update',{p_token:tok,p_teacher:b.teacher||'',p_month:b.month,p_cat:c2,p_sys_id:S(b['編號']||b.id),p_data:cleanRow(c2,b)});
       if(!u||!u.ok) return u; return listAll(tok,b.teacher,b.month,c2);
     }
+    if(a==='updateMany'){
+      var c4=b.category; if(!TPL[c4]) return {ok:false,error:'未知類別'};
+      var items=(b.items||[]).map(function(it){ return {id:S(it['編號']||it.id),data:cleanRow(c4,it)}; });
+      var um=await rpc('fd_rows_update_many',{p_token:tok,p_teacher:b.teacher||'',p_month:b.month,p_cat:c4,p_items:items});
+      if(!um||!um.ok) return um; return Object.assign({updated:um.updated,missing:um.missing},await listAll(tok,b.teacher,b.month,c4));
+    }
     if(a==='delete'){
       var c3=b.category; var dl=await rpc('fd_rows_delete',{p_token:tok,p_teacher:b.teacher||'',p_month:b.month,p_cat:c3,p_sys_id:S(b['編號']||b.id)});
       if(!dl||!dl.ok) return dl; return listAll(tok,b.teacher,b.month,c3);

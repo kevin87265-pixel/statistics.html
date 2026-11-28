@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head>
-<script src="fd-shim.js?v=1"></script>
+<script src="fd-shim.js?v=2"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f6f2ea">
@@ -1251,7 +1251,7 @@ function secLogin(name,pw){
   if(!API_URL) return Promise.resolve();
   if(secGet('sec_tok')&&secGet('sec_who')===name) return Promise.resolve();
   return fetchJsonT(API_URL+'?action=login&name='+encodeURIComponent(name)+'&pw='+encodeURIComponent(pw),12000,2)
-    .then(d=>{ if(d&&d.ok&&d.token){ secSet('sec_tok',d.token); secSet('sec_who',name); } }).catch(()=>{});
+    .then(d=>{ if(d&&d.ok&&d.token){ secSet('sec_tok',d.token); secSet('sec_who',name); secSet('sec_admin',d.admin?'1':''); } }).catch(()=>{});
 }
 function secAttachUrl(url){
   const tok=secGet('sec_tok'), key=secGet('sec_key');
@@ -1989,10 +1989,10 @@ function doLogin(){
   err.style.cssText='display:block;background:rgba(156,126,58,.10);border-left:3px solid #9c7e3a;color:#6b5a2a;border-radius:9px;padding:11px 14px;margin-top:10px;font-size:.88em';
   err.textContent='登入中，請稍候…';
   const slowT=setTimeout(function(){ err.textContent='網路比較慢，還在登入中…'; },6000);
-  secSet('sec_tok',''); secSet('sec_who','');
+  secSet('sec_tok',''); secSet('sec_who',''); secSet('sec_admin','');
   fetchJsonT(API_URL+'?action=login&name='+encodeURIComponent(name)+'&pw='+encodeURIComponent(pw),12000,2)
     .then(d=>{ clearTimeout(slowT);
-      if(d&&d.ok&&d.pass){ if(d.token){ secSet('sec_tok',d.token); secSet('sec_who',name); } good(); }
+      if(d&&d.ok&&d.pass){ if(d.token){ secSet('sec_tok',d.token); secSet('sec_who',name); secSet('sec_admin',d.admin?'1':''); } good(); }
       else if(d&&d.error){ err.style.cssText='display:block;background:rgba(192,57,43,.12);border-left:3px solid var(--red);color:var(--red);border-radius:9px;padding:11px 14px;margin-top:10px;font-size:.88em'; err.textContent=d.error; }
       else bad(); })
     .catch(()=>{ clearTimeout(slowT);
@@ -2966,4 +2966,5 @@ function admAdminDel(n){ apiPost('adminDelete',{name:n},function(d){ if(d&&d.ok)
   window.addEventListener('orientationchange', function(){ setTimeout(onVp,350); });
 })();
 </script>
+<script src="fd-tools.js?v=2"></script>
 </body></html>
