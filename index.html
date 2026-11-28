@@ -1576,7 +1576,7 @@ function openCopyPanel(){
   const m=document.createElement('div'); m.className='mask'; m.id='cpMask';
   m.onclick=function(ev){ if(ev.target===m)closeCopyPanel(); };
   m.innerHTML='<div class="panel"><h3>🔁 帶入上月的「'+CURCAT+'」</h3>'
-    +'<div class="ps">把上個月同一批客人整批複製到本月，帶進來之後要改祈願的再個別按「編輯」就好。<br>'
+    +'<div class="ps">'+(CURCAT==='法會'?'上個月的客人資料整批帶過來，<b>項目、份數直接在下面改</b>，同一位要多報一項按「＋再加一項」。祈願是公版的會跟著項目換。<br>':'把上個月同一批客人整批複製到本月，帶進來之後要改的再個別按「編輯」就好。<br>')
     +'本月已經有同名資料的會標紅字、預設不勾，避免重複。</div>'
     +'<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap">'
     +'<label style="font-size:.85em;color:var(--mut)">來源月份</label>'
@@ -1615,20 +1615,41 @@ function copyRender(){
   const box=document.getElementById('cpList'); if(!box)return;
   if(!COPY.rows.length){ box.innerHTML='<div class="prow"><span class="mt">'+COPY.month+' 的「'+COPY.cat+'」沒有資料。</span></div>'; return; }
   const has={}; (DATA[COPY.cat]||[]).forEach(function(e){ has[copyNameOf(e)]=true; });
+  const fa=COPY.cat==='法會';
   box.innerHTML=COPY.rows.map(function(e,i){
-    const nm=copyNameOf(e); const dup=!!has[nm];
+    const nm=copyNameOf(e); const dup=!!has[nm]&&!e.__added;
+    if(e.__on===undefined) e.__on=!dup;
     const lb=entryLabel(COPY.cat,e);
-    return '<div class="prow"><input type="checkbox" id="cp_'+i+'" data-vip="'+(copyIsVip(nm)?1:0)+'"'+(dup?'':' checked')+'>'
+    const head='<div style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cp_'+i+'" data-vip="'+(copyIsVip(nm)?1:0)+'"'+(e.__on?' checked':'')+' onchange="COPY.rows['+i+'].__on=this.checked">'
       +'<b style="min-width:70px">'+acEsc(nm||'(未填)')+(copyIsVip(nm)?' <span style="color:#e8b93b">★</span>':'')+'</b>'
-      +'<span class="mt" style="flex:1">'+acEsc(lb[1])+'</span>'
+      +(fa?'':'<span class="mt" style="flex:1">'+acEsc(lb[1])+'</span>')
       +(dup?'<span class="dup">本月已有</span>':'')+'</div>';
+    if(!fa) return '<div class="prow">'+head+'</div>';
+    const it=e['項目']||'', q=parseInt(e['份數'],10)||1;
+    const opts=['<option value="">（選項目）</option>'].concat(ITEMS.map(function(x){ return '<option'+(x===it?' selected':'')+'>'+x+'</option>'; })).join('');
+    const wishNote=(e['祈願']&&e['祈願']!==(WISH_SIMPLE[it]||''))?'<div style="font-size:.78em;color:var(--mut);margin-top:4px;line-height:1.45">祈願：'+acEsc(e['祈願'])+'</div>':'';
+    return '<div class="prow" style="display:block;padding:10px 4px">'+head
+      +'<div style="display:flex;gap:6px;align-items:center;margin:8px 0 0 26px;flex-wrap:wrap">'
+      +'<select onchange="copySetItem('+i+',this.value)" style="flex:1 1 150px;min-width:0;padding:7px 8px;border-radius:9px;border:1px solid var(--line);font-family:inherit;font-size:.92em;background:#fff">'+opts+'</select>'
+      +'<span style="display:inline-flex;align-items:center;gap:4px;flex:0 0 auto"><button class="btn ghost" style="padding:4px 10px" onclick="copySetQty('+i+',-1)">−</button><b style="min-width:20px;text-align:center">'+q+'</b><button class="btn ghost" style="padding:4px 10px" onclick="copySetQty('+i+',1)">＋</button></span>'
+      +'<button class="btn ghost" style="padding:4px 8px;font-size:.8em;flex:0 0 auto" onclick="copyAddItem('+i+')">＋再加一項</button>'
+      +(e.__added?'<button class="btn ghost" style="padding:4px 8px;font-size:.8em;flex:0 0 auto" onclick="copyDelRow('+i+')">拿掉</button>':'')
+      +'</div><div style="margin-left:26px">'+wishNote+'</div></div>';
   }).join('');
 }
+/* 帶入上月：直接在清單上換項目、改份數、同一位再加一項（2026-11-29） */
+function copySetItem(i,v){ const e=COPY.rows[i]; if(!e)return; const old=e['項目']||'';
+  if(!e['祈願']||e['祈願']===(WISH_SIMPLE[old]||'')) e['祈願']=WISH_SIMPLE[v]||'';   // 祈願是公版的就跟著換；自己寫的保留
+  e['項目']=v; e.__on=true; copyRender(); }
+function copySetQty(i,d){ const e=COPY.rows[i]; if(!e)return; e['份數']=String(Math.max(1,(parseInt(e['份數'],10)||1)+d)); copyRender(); }
+function copyAddItem(i){ const e=COPY.rows[i]; if(!e)return; const n=Object.assign({},e,{'項目':'','份數':'1','祈願':'',__added:true,__on:true}); COPY.rows.splice(i+1,0,n); copyRender(); }
+function copyDelRow(i){ COPY.rows.splice(i,1); copyRender(); }
 function copyCheck(mode){
   COPY.rows.forEach(function(e,i){
     const cb=document.getElementById('cp_'+i); if(!cb)return;
     if(mode===2) cb.checked = cb.dataset.vip==='1';
     else cb.checked = !!mode;
+    e.__on=cb.checked;
   });
 }
 function copyGo(){
@@ -1639,7 +1660,8 @@ function copyGo(){
     if(Object.keys(o).length)rows.push(o);
   });
   if(!rows.length){ toast('沒有勾選任何一筆'); return; }
-  if(!confirm('要把 '+rows.length+' 筆「'+COPY.cat+'」從 '+COPY.month+' 帶進 '+MONTH+' 嗎？\n帶進來之後可以個別按「編輯」改祈願。')) return;
+  if(COPY.cat==='法會'&&rows.some(function(r){return !r['項目'];})){ toast('有勾選的還沒選項目'); return; }
+  if(!confirm('要把 '+rows.length+' 筆「'+COPY.cat+'」從 '+COPY.month+' 帶進 '+MONTH+' 嗎？')) return;
   if(!addrTypoOK(rows))return;
   if(!dupCheck(COPY.cat,rows))return;
   const btn=document.getElementById('cpGo'); if(btn){btn.disabled=true;btn.textContent='寫入中…';}
