@@ -151,15 +151,13 @@
       var nm=(p.name||'').trim(), L=await rpc('fd_login',{p_name:nm,p_pw:p.pw||''});
       if(L&&L.ok&&L.pass) return L;
       if(L&&L.ok===false&&/太多次/.test(L.error||'')) return L;
-      try{ var o=await (await origFetch('https://'+OLD+'?action=perfLogin&name='+encodeURIComponent(nm)+'&pw='+encodeURIComponent(p.pw||''))).json();   // 自訂英文帳號：問舊後台換成姓名
-           if(o&&o.pass&&o.name&&o.name!==nm){ var L2=await rpc('fd_login',{p_name:o.name,p_pw:p.pw||''}); if(L2&&L2.ok&&L2.pass) return L2; } }catch(e){}
       return L&&L.ok===false?L:{ok:true,pass:false};
     }
     if(a==='perfMe'){
       var P=await rpc('fd_perf_counts',{p_token:tok,p_months:[month]}); if(!P||!P.ok) return P&&P.needLogin?{ok:false,relogin:true,error:'請重新登入'}:P;
       var f=perfCalc(P), tr=P.tree||{}, sp=tr.sponsor||{}, cum=tr.cum||{};
       var mine=f(P.me,month), down=downOf(sp,P.me).filter(function(n){return (P.teachers||[]).indexOf(n)>=0;}).map(function(n){ return {name:n,rank:'',cum:+cum[n]||0,amount:f(n,month).amount}; });
-      return {ok:true,name:P.me,role:P.admin?'管理':'老師',rank:'',cum:+cum[P.me]||0,asof:tr.asof||'',mine:mine,down:down,team:mine.amount+down.reduce(function(x,d){return x+d.amount;},0),serverTime:new Date().toISOString(),alias:'',dash:!!P.dash};
+      return {ok:true,name:P.me,role:P.admin?'管理':'老師',rank:'',cum:+cum[P.me]||0,asof:tr.asof||'',mine:mine,down:down,team:mine.amount+down.reduce(function(x,d){return x+d.amount;},0),serverTime:new Date().toISOString(),alias:((await rpc('fd_perf_alias',{p_token:tok}))||{}).alias||'',dash:!!P.dash};
     }
     if(a==='perfAll'||a==='perfDash'){
       var ms=[month]; if(a==='perfDash'){ ms=[]; for(var i=5;i>=0;i--) ms.push(mShift(month,-i)); }
@@ -189,7 +187,7 @@
       if(np.length<4) return {ok:false,error:'新密碼至少要 4 碼'}; if(/\s/.test(np)) return {ok:false,error:'新密碼不能有空白'}; if(np===oldp) return {ok:false,error:'新密碼跟目前的一樣'};
       var U=await rpc('fd_teacher_admin',{p_token:tok,p_op:'setPw',p_body:{name:W.me,pw:np}}); return U&&U.ok?{ok:true}:{ok:false,error:(U&&U.error)||'修改失敗，請稍後再試'};
     }
-    if(a==='perfSetAlias') return {ok:false,error:'自訂帳號目前請用姓名登入（功能整理中）'};
+    if(a==='perfSetAlias'){ var AL=await rpc('fd_perf_alias',{p_token:tok,p_alias:S(p.alias)}); return AL&&AL.needLogin?{ok:false,relogin:true,error:'請重新登入'}:AL; }
     return null;
   }
   async function handleGet(p){
