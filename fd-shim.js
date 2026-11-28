@@ -121,8 +121,80 @@
   async function sysCfg(){ var d=await rpc('fd_kv_get',{p_key:'sysConfig'}); return (d&&d.ok&&d.val)||{}; }
   async function sysSet(tok,c){ return rpc('fd_kv_set',{p_token:tok,p_key:'sysConfig',p_val:c}); }
 
+
+  /* ---------- 業績總覽（perf*）：改讀資料庫 ---------- */
+  var PERF_CORE=['陳捷容','羅文勳','蕭竣方','陳彩綺'];
+  var PERF_PRICE={'天赦金':580,'還陰債':2160,'年斗':5200,'季斗':2160,'五行年斗':5860,'五行季斗':2820,'令牌':660,'祭改':2160,'普桌':1300,'化煞水':200,'壓床組':1250};
+  function mShift(m,k){ var a=m.split('.'), d=new Date(+a[0],+a[1]-1+k,1); return d.getFullYear()+'.'+('0'+(d.getMonth()+1)).slice(-2); }
+  function nowM(){ var d=new Date(Date.now()+8*3600e3); return d.getUTCFullYear()+'.'+('0'+(d.getUTCMonth()+1)).slice(-2); }
+  function perfCalc(P){   // P = fd_perf_counts 結果 → {老師:{月份:{amount,items}}}
+    var agg={};
+    (P.counts||[]).forEach(function(c){
+      var a=((agg[c.t]=agg[c.t]||{})[c.m]=(agg[c.t][c.m]||(function(){ var o={}; ITEMS.forEach(function(i){o[i]=0;}); ['天赦金','還陰債','年斗','季斗','五行年斗','五行季斗','令牌','祭改','普桌','化煞水','贈送年斗'].forEach(function(k){o[k]=0;}); return o; })()));
+      var q=+c.q||0;
+      if(c.c==='法會'){ if(c.k==='天赦金') a['天赦金']+=q; else if(ITEMS.indexOf(c.k)>=0) a[c.k]+=q; }
+      else if(c.c==='斗燈') a[douType(c.k)]+=q; else a[c.c]+=q;
+    });
+    return function(name,month){
+      var t=(agg[name]||{})[month]; if(!t) return {amount:0,priced:true,items:[]};
+      var wb=PERF_CORE.indexOf(name)>=0?1050:1260, items=[], amt=0;
+      Object.keys(t).forEach(function(k){ var n=+t[k]||0; if(!n) return; var price=ITEMS.indexOf(k)>=0?wb:(PERF_PRICE[k]!==undefined?PERF_PRICE[k]:0); items.push({k:k,n:n,a:n*price}); amt+=n*price; });
+      items.sort(function(x,y){return y.a-x.a||y.n-x.n;});
+      return {amount:amt,priced:true,items:items};
+    };
+  }
+  function downOf(sp,name){ var out=[],grew=true; while(grew){ grew=false; Object.keys(sp).forEach(function(c){ var up=sp[c]; if((up===name||out.indexOf(up)>=0)&&out.indexOf(c)<0&&c!==name){ out.push(c); grew=true; } }); } return out; }
+  var OUTSIDE=['公司內部','靈應壇'];
+  async function perfHandle(a,p){
+    var tok=p.token||'', month=(p.month||'').trim()||nowM();
+    if(a==='perfLogin'){
+      var nm=(p.name||'').trim(), L=await rpc('fd_login',{p_name:nm,p_pw:p.pw||''});
+      if(L&&L.ok&&L.pass) return L;
+      if(L&&L.ok===false&&/太多次/.test(L.error||'')) return L;
+      try{ var o=await (await origFetch('https://'+OLD+'?action=perfLogin&name='+encodeURIComponent(nm)+'&pw='+encodeURIComponent(p.pw||''))).json();   // 自訂英文帳號：問舊後台換成姓名
+           if(o&&o.pass&&o.name&&o.name!==nm){ var L2=await rpc('fd_login',{p_name:o.name,p_pw:p.pw||''}); if(L2&&L2.ok&&L2.pass) return L2; } }catch(e){}
+      return L&&L.ok===false?L:{ok:true,pass:false};
+    }
+    if(a==='perfMe'){
+      var P=await rpc('fd_perf_counts',{p_token:tok,p_months:[month]}); if(!P||!P.ok) return P&&P.needLogin?{ok:false,relogin:true,error:'請重新登入'}:P;
+      var f=perfCalc(P), tr=P.tree||{}, sp=tr.sponsor||{}, cum=tr.cum||{};
+      var mine=f(P.me,month), down=downOf(sp,P.me).filter(function(n){return (P.teachers||[]).indexOf(n)>=0;}).map(function(n){ return {name:n,rank:'',cum:+cum[n]||0,amount:f(n,month).amount}; });
+      return {ok:true,name:P.me,role:P.admin?'管理':'老師',rank:'',cum:+cum[P.me]||0,asof:tr.asof||'',mine:mine,down:down,team:mine.amount+down.reduce(function(x,d){return x+d.amount;},0),serverTime:new Date().toISOString(),alias:'',dash:!!P.dash};
+    }
+    if(a==='perfAll'||a==='perfDash'){
+      var ms=[month]; if(a==='perfDash'){ ms=[]; for(var i=5;i>=0;i--) ms.push(mShift(month,-i)); }
+      var Q=await rpc('fd_perf_counts',{p_token:tok,p_months:ms}); if(!Q||!Q.ok) return Q&&Q.needLogin?{ok:false,relogin:true,error:'請重新登入'}:Q;
+      if(a==='perfAll'&&!Q.admin) return {ok:false,error:'沒有權限'};
+      if(a==='perfDash'&&!Q.dash) return {ok:false,error:'沒有權限'};
+      var g=perfCalc(Q), t2=Q.tree||{}, names=(Q.teachers||[]).filter(function(n){return OUTSIDE.indexOf(n)<0;});
+      if(a==='perfAll'){ var rows=names.map(function(n){ return {name:n,rank:'',cum:+(t2.cum||{})[n]||0,amount:g(n,month).amount}; });
+        return {ok:true,month:month,rows:rows,total:rows.reduce(function(x,r){return x+r.amount;},0),serverTime:new Date().toISOString()}; }
+      var pm=mShift(month,-1);
+      var rows2=names.map(function(n){ var cur=g(n,month); return {name:n,cum:+(t2.cum||{})[n]||0,sp:(t2.sponsor||{})[n]||'',goal:+(t2.goal||{})[n]||0,amount:cur.amount,prev:g(n,pm).amount,items:cur.items}; });
+      var trend=ms.map(function(mm){ return {m:mm,total:names.reduce(function(x,n){return x+g(n,mm).amount;},0)}; });
+      return {ok:true,month:month,rows:rows2,trend:trend,asof:t2.asof||'',serverTime:new Date().toISOString()};
+    }
+    if(a==='perfCustomers'){
+      var cg=await contacts(tok,''); if(!cg||!cg.ok) return cg&&cg.needLogin?{ok:false,relogin:true,error:'請重新登入'}:cg;
+      var R=await rpc('fd_rows_get',{p_token:tok,p_teacher:'',p_month:null,p_cat:'斗燈'}); var dou={}, lo=mShift(month,-13);
+      ((R&&R.rows)||[]).forEach(function(r){ var m=r.__month; if(m<lo||m>month) return; var nm2=S(r['姓名']).trim(); if(!nm2) return; var tp=douType(r['加購類型']); if(tp==='令牌') return; var base=(tp==='季斗'||tp==='五行季斗')?'季斗':'年斗'; dou[nm2]=dou[nm2]||{}; if(!dou[nm2][base]||dou[nm2][base]<m) dou[nm2][base]=m; });
+      var out=(cg.contacts||[]).map(function(o){ var nm3=S(o['姓名']).trim(), msx=S(o['月份清單']).split(/[,，、\s]+/).filter(String); var d=dou[nm3]||{}, dl=[]; if(d['年斗'])dl.push({type:'年斗',month:d['年斗']}); if(d['季斗'])dl.push({type:'季斗',month:d['季斗']});
+        return {name:nm3,by:o['生日年']||'',bm:o['生日月']||'',bd:o['生日日']||'',cal:o['生日別']||'',vip:!!o['常客'],times:+o['次數']||msx.length,last:S(o['最近月份']),months:msx,dou:dl}; }).filter(function(x){return x.name;});
+      return {ok:true,customers:out};
+    }
+    if(a==='perfSetPw'){
+      var W=await rpc('fd_perf_counts',{p_token:tok,p_months:[]}); if(!W||!W.ok) return {ok:false,relogin:true,error:'請重新登入'};
+      var oldp=S(p.old).trim(), np=S(p.pw).trim();
+      var C=await rpc('fd_login',{p_name:W.me,p_pw:oldp}); if(!C||C.ok===false) return {ok:false,error:(C&&C.error)||'目前的密碼不對'}; if(!C.pass) return {ok:false,error:'目前的密碼不對'};
+      if(np.length<4) return {ok:false,error:'新密碼至少要 4 碼'}; if(/\s/.test(np)) return {ok:false,error:'新密碼不能有空白'}; if(np===oldp) return {ok:false,error:'新密碼跟目前的一樣'};
+      var U=await rpc('fd_teacher_admin',{p_token:tok,p_op:'setPw',p_body:{name:W.me,pw:np}}); return U&&U.ok?{ok:true}:{ok:false,error:(U&&U.error)||'修改失敗，請稍後再試'};
+    }
+    if(a==='perfSetAlias') return {ok:false,error:'自訂帳號目前請用姓名登入（功能整理中）'};
+    return null;
+  }
   async function handleGet(p){
     var a=p.action||'ping', tok=p.token||'';
+    if(a.indexOf('perf')===0) return perfHandle(a,p);
     if(a==='ping') return {ok:true,msg:'香量填單 新資料庫 運作中',cats:CATS};
     if(a==='login') return rpc('fd_login',{p_name:p.name||'',p_pw:p.pw||''});
     if(a==='checkPw'){ var L=await rpc('fd_login',{p_name:p.name||'',p_pw:p.pw||''}); return L&&L.ok?{ok:true,pass:!!L.pass}:L; }
