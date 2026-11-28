@@ -141,19 +141,20 @@
     Object.keys(ITEM_ALIAS).forEach(function(a){ var full=ITEM_ALIAS[a]; if(out.indexOf(full)<0&&t.indexOf(a)>=0&&t.indexOf(full)<0) out.push(full); }); return out; }
   function parseBlock(t){
     var o={}; var s=t.replace(/\r/g,'');
-    var m=s.match(/(?:姓名|名字|信眾|報名者|陽世報恩人)\s*[:：]?\s*([^\s:：，,、0-9]{2,8})/); if(m) o['姓名']=m[1];
+    var m=s.match(/(?:姓名|名字|信眾|報名者|陽世報恩人)[ \t]*[:：]?[ \t]*([^\s:：，,、0-9（(]{2,8})/); if(m) o['姓名']=m[1];
     if(!o['姓名']){ var first=s.split('\n').map(function(x){return x.trim();}).filter(Boolean)[0]||''; var fm=first.replace(/^\d+[\.、)]\s*/,'').match(/^([一-鿿]{2,6})(?:\s|$|[，,、])/); if(fm) o['姓名']=fm[1]; }
     if(/國曆|陽曆|西元/.test(s)) o['生日別']='國'; else o['生日別']='農';
     var b=s.match(/(\d{2,4})\s*[年\/\.\-]\s*(閏?\d{1,2})\s*[月\/\.\-]\s*(\d{1,2})/);
     if(b){ o['生日年']=rocY(b[1]); o['生日月']=b[2]; o['生日日']=b[3]; }
     var h=s.match(new RegExp('(['+HOURS+'])\\s*時')) || s.match(new RegExp('時辰\\s*[:：]?\\s*(['+HOURS+'])')); if(h) o['時辰']=h[1];
     if(!o['時辰']&&/吉時|不知道|不詳/.test(s)) o['時辰']='吉';
-    var a=s.match(/(?:地址|住址|居住地址)\s*[:：]?\s*([^\n]+)/); if(a) o['居住地址']=a[1].trim();
+    var a=s.match(/(?:居住地址|地址|住址)[^\n:：]{0,10}[:：]?[ \t]*([^\n:：\s][^\n]*)/); if(a) o['居住地址']=a[1].trim();
     if(!o['居住地址']){ s.split('\n').forEach(function(line){ var L=line.trim(); if(!o['居住地址']&&/(市|縣).*(路|街|道|巷|里|村|號)/.test(L)) o['居住地址']=L.replace(/^(地址|住址)\s*[:：]?\s*/,''); }); }
-    var c=s.match(/(?:公司|公司行號)\s*[:：]\s*([^\n]+)/); if(c) o['公司行號']=c[1].trim();
-    var w=s.match(/(?:祈願|願望|心願|祈求)\s*[:：]?\s*([^\n]+)/); if(w) o['祈願']=w[1].trim();
+    var c=s.match(/(?:公司行號|公司)[^\n:：]{0,10}[:：][ \t]*([^\n:：\s][^\n]*)/); if(c) o['公司行號']=c[1].trim();
+    var w=s.match(/(?:祈願|願望|心願|祈求)[^\n:：]{0,10}[:：]?[ \t]*([^\n:：\s][^\n]*)/); if(w) o['祈願']=w[1].trim();
     var q=s.match(/(\d+)\s*份/); if(q) o['份數']=q[1];
-    o.__items=findItems(s);
+    var itl=s.match(/項目[^\n:：]{0,10}[:：]?[ \t]*([^\n]+)/);   /* 有「項目」那行就只看那行；沒有就排除祈願那行，避免「貴人相助」被當成貴人 */
+    o.__items=findItems(itl?itl[1]:s.replace(/(?:祈願|願望|心願|祈求)[^\n]*/g,''));
     return o;
   }
   function splitBlocks(text){
@@ -201,6 +202,7 @@
     var defIt=(document.getElementById('fdtDefItem')||{}).value||'';
     var shou=''; try{ var sh=(TBYNAME[TEACHER]||{}).shoudan||[]; shou=''; }catch(e){}
     PASTE=[];
+    recs=recs.filter(function(o){ return o['姓名']||o['生日年']||o['居住地址']; });   /* 說明文字那段不要列出來 */
     recs.forEach(function(o){
       var base={}; Object.keys(o).forEach(function(k){ if(k.indexOf('__')!==0) base[k]=o[k]; });
       if(!base['收單人']) base['收單人']=TEACHER;
