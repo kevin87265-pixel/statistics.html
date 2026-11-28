@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="fd-shim.js?v=3"></script>
+<script src="fd-shim.js?v=4"></script>
 <meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>疏文批次產生器 v5・神奇身心靈學苑</title>
@@ -1301,6 +1301,30 @@ async function loadSetting(key) {
   });
 }
 
+
+//============== 範本放雲端（2026-11-29）：任何一台電腦打開都有範本 ==============
+function tplTok(){ try{ return sessionStorage.getItem('sec_tok')||''; }catch(e){ return ''; } }
+function ab2b64(buf){ const u=new Uint8Array(buf); let s=''; const ch=0x8000; for(let i=0;i<u.length;i+=ch) s+=String.fromCharCode.apply(null,u.subarray(i,i+ch)); return btoa(s); }
+function b642ab(b){ const s=atob(b); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u.buffer; }
+async function tplPush(name){ const tk=tplTok(); if(!tk||!window.FD_RPC||!loadedTemplates[name]) return false;
+  const r=await FD_RPC('fd_tpl_put',{p_token:tk,p_name:name,p_data:ab2b64(loadedTemplates[name].buffer),p_size:loadedTemplates[name].size||0});
+  if(r&&r.ok){ const st=(await loadSetting('tplStamp'))||{}; st[name]=r.at; await saveSetting('tplStamp',st); return true; } return false; }
+let TPL_SYNCING=false;
+async function tplCloudSync(silent){
+  const tk=tplTok(); if(!tk||!window.FD_RPC||TPL_SYNCING) return; TPL_SYNCING=true;
+  try{
+    const L=await FD_RPC('fd_tpl_list',{p_token:tk}); if(!L||!L.ok) return;
+    const st=(await loadSetting('tplStamp'))||{}; const cloud={}; (L.list||[]).forEach(x=>cloud[x.name]=x);
+    const need=Object.keys(cloud).filter(n=>!loadedTemplates[n]||!st[n]||cloud[n].at>st[n]);
+    let got=0, up=0;
+    for(let i=0;i<need.length;i+=5){ const G=await FD_RPC('fd_tpl_get',{p_token:tk,p_names:need.slice(i,i+5)});
+      for(const x of ((G&&G.list)||[])){ const buf=b642ab(x.data); loadedTemplates[x.name]={buffer:buf,size:x.size||buf.byteLength}; try{ await saveTemplateToDB(x.name,buf,x.size||buf.byteLength); }catch(e){} st[x.name]=x.at; got++; } }
+    await saveSetting('tplStamp',st);
+    for(const n of Object.keys(loadedTemplates)){ if(!cloud[n]){ if(await tplPush(n)) up++; } }   // 這台電腦有、雲端還沒有：自動放上去
+    if(got){ updateTemplateUI(); buildMappingUI(); checkReady(); }
+    if(!silent&&(got||up)) showToast('✓ 範本已和雲端同步'+(got?('（下載 '+got+' 個）'):'')+(up?('（上傳 '+up+' 個）'):''));
+  }catch(e){} finally{ TPL_SYNCING=false; }
+}
 //============== 模板管理 ==============
 let loadedTemplates = {};
 
@@ -1315,6 +1339,7 @@ async function loadTemplates(event) {
     const name = file.name.replace('.docx', '');
     loadedTemplates[name] = { buffer, size: file.size };
     try { await saveTemplateToDB(name, buffer, file.size); } catch (e) {}
+    try { tplPush(name); } catch (e) {}
     count++;
   }
   updateTemplateUI();
@@ -1565,6 +1590,7 @@ async function loadOnlineShu(){
     }
     if(!data.ok || !data.books){ st.textContent='讀取失敗：'+(data.error||'請確認月份與後端部署'); return; }
     onlineBooks = data.books;
+    try{ tplCloudSync(false); }catch(e){}
     const teachers = Object.keys(onlineBooks);
     if(!teachers.length){ st.textContent='該月份' + (pick==='__ALL__'?'':('（'+pick+'）')) + '目前沒有線上資料'; return; }
     allWorkbooks = teachers.map(t => ({ fileName: t, sheets: onlineBooks[t] }));
@@ -3353,6 +3379,7 @@ window.addEventListener('load', async () => {
   try { initPuduMode(); } catch(e) {}
   const saved = await loadTemplatesFromDB();
   for (const t of saved) loadedTemplates[t.name] = { buffer: t.buffer, size: t.size };
+  setTimeout(()=>tplCloudSync(false), 800);
   
   const savedFixed = await loadSetting('fixedSettings');
   if (savedFixed) {

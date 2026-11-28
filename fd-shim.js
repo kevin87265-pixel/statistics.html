@@ -273,4 +273,5 @@
                      function(e){ return respond({ok:false,error:'連線資料庫失敗：'+(e&&e.message||e)}); });
   };
   window.__FD_SHIM=1;
+  window.FD_RPC=rpc;
 })();
