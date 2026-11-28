@@ -59,8 +59,10 @@
     var me=''; try{ me=sessionStorage.getItem('sec_who')||''; }catch(e){}
     b.style.display='block';
     b.innerHTML='<div class="t">🛠 行政代改模式</div><select id="admWhoSel">'+TEACHERS.map(function(t){return '<option value="'+H(t.name)+'"'+(t.name===cur?' selected':'')+'>'+t.no+'　'+H(t.name)+'</option>';}).join('')+'</select>'+
+      '<button id="admChgBtn" style="margin-top:8px;width:100%;background:#fff;border:1px solid #d9c38a;color:#7a5a1a;border-radius:9px;padding:9px;font-family:inherit;font-weight:700;font-size:.92em;cursor:pointer">📝 看異動記錄（誰改了什麼）</button>'+
       '<div class="s">'+(cur&&cur!==me?'現在新增、修改、刪除的都會寫進「<b>'+H(cur)+'</b>」的資料，異動記錄會記下是你改的。':'選一位老師，就可以直接幫他新增、修改或刪除。')+'</div>';
     document.getElementById('admWhoSel').onchange=function(){ admSwitch(this.value); };
+    document.getElementById('admChgBtn').onclick=function(){ chgOpen(); };
   }
   function admSwitch(name){
     if(!name||name===TEACHER) return;
@@ -246,6 +248,35 @@
     }).catch(function(){ toast('連線失敗，請再按一次（不會重複）'); if(btn){ btn.disabled=false; btn.textContent='再送一次'; } });
   };
 
+
+  /* ---------- 5. 異動記錄（行政看誰改了什麼） ---------- */
+  var CHG=[], CHG_F='all';
+  function chgOpen(){
+    sty();
+    var m=document.createElement('div'); m.className='fdt-mask'; m.id='fdtChg';
+    m.innerHTML='<div class="fdt-pan"><h3>📝 異動記錄</h3><p class="sub">老師或行政在填單裡修改、刪除的資料都會記在這裡（最新的在最上面）。紅色＝已經出過疏文又被改，要重印。</p>'+
+      '<div class="fdt-tools" style="margin:0 0 6px"><button id="chgA" class="on">全部</button><button id="chgS">只看要重印的</button></div><div id="chgList"><p class="sub">讀取中…</p></div>'+
+      '<div class="fdt-btns"><button class="no" onclick="document.getElementById(\'fdtChg\').remove()">關閉</button></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click',function(ev){ if(ev.target===m) m.remove(); });
+    document.getElementById('chgA').onclick=function(){ CHG_F='all'; chgRender(); };
+    document.getElementById('chgS').onclick=function(){ CHG_F='shu'; chgRender(); };
+    fetch(API_URL+'?action=changes&n=200').then(function(r){return r.json();}).then(function(d){
+      CHG=(d&&d.changes)||[]; if(!d||!d.ok){ document.getElementById('chgList').innerHTML='<p class="sub">讀取失敗：'+H((d&&d.error)||'')+'</p>'; return; } chgRender();
+    }).catch(function(){ document.getElementById('chgList').innerHTML='<p class="sub">連線失敗，請關掉再開一次</p>'; });
+  }
+  function chgRender(){
+    var a=document.getElementById('chgA'), b=document.getElementById('chgS'); if(a){ a.classList.toggle('on',CHG_F==='all'); b.classList.toggle('on',CHG_F==='shu'); }
+    var list=CHG.filter(function(c){ return CHG_F==='all' || (''+c['動作']).indexOf('已出疏文')>=0; });
+    var el=document.getElementById('chgList'); if(!el) return;
+    if(!list.length){ el.innerHTML='<p class="sub">'+(CHG_F==='shu'?'目前沒有出過疏文又被改的資料 👍':'還沒有異動記錄')+'</p>'; return; }
+    el.innerHTML=list.map(function(c){
+      var act=''+c['動作'], shu=act.indexOf('已出疏文')>=0, del=act.indexOf('刪除')===0;
+      var by=(c['操作者']&&c['操作者']!==c['老師'])?('　<span style="color:#9c7e3a">由 '+H(c['操作者'])+' 代改</span>'):'';
+      return '<div class="fdt-card" style="'+(shu?'border-color:#e3a9a1;background:#fdf1ef':'')+'"><div class="nm" style="justify-content:space-between;flex-wrap:wrap"><span>'+H(c['老師'])+'　<span style="font-weight:400;color:#8a7a5a;font-size:.85em">'+H(c['類別'])+'・'+H(c['月份'])+'</span></span><span style="font-size:.82em;color:#8a7a5a;font-weight:400">'+H(c['時間'])+'</span></div>'+
+        '<div class="kv"><b style="color:'+(shu||del?'#b3453a':'#7a5a1a')+'">'+H(act)+'</b>　'+H(c['摘要'])+by+'</div></div>';
+    }).join('');
+  }
   /* ---------- 掛到原本的畫面上 ---------- */
   function addTools(){
     sty();
@@ -267,6 +298,8 @@
       var eb=en.querySelector('.rowbtn.e'); if(!eb) return;
       var m=(eb.getAttribute('onclick')||'').match(/startEdit\('([^']*)','([^']*)'\)/); if(!m) return;
       var cat=m[1], id=m[2];
+      var row=(DATA[cat]||[]).find(function(x){return String(x['編號'])===id;});
+      if(row&&(''+(row['異動']||'')).indexOf('出過疏文')>=0&&!en.querySelector('.fdt-reprint')){ var inf=en.querySelector('.info'); if(inf){ var tg=document.createElement('div'); tg.className='fdt-reprint'; tg.style.cssText='color:#b3453a;font-size:.78em;font-weight:700;margin-top:2px'; tg.textContent='⚠ 出過疏文又被改，行政要重印'; inf.appendChild(tg); } }
       if(!en.querySelector('.rowbtn.c')){ var cb=document.createElement('button'); cb.className='rowbtn c'; cb.textContent='複製'; cb.onclick=function(){ fdtCopy(cat,id); }; eb.parentNode.insertBefore(cb,eb); }
       if(MS){
         var on=!!MS_SEL[id];
