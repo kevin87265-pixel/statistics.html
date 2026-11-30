@@ -1998,6 +1998,7 @@ function ssoFromPoints(){
   if(!mt||typeof window.FD_RPC!=='function'||secGet('sso_tried'))return false;
   secSet('sso_tried','1');
   window.FD_RPC('fd_login_mg',{p_mg_token:mt}).then(function(d){
+    if(d&&d.ok&&d.token&&d.admin&&d.name==='行政'){ secSet('sec_tok',d.token); secSet('sec_who','行政'); secSet('sec_admin','1'); document.getElementById('login').style.display='none'; enterAdmin(); return; }   // 積點用 admin 登入過 → 直接進行政管理
     if(d&&d.ok&&d.token&&TBYNAME[d.name]){ secSet('sec_tok',d.token); secSet('sec_who',d.name); secSet('sec_admin',d.admin?'1':'');
       try{localStorage.xlUser=d.name}catch(e){} document.getElementById('login').style.display='none'; enterApp(d.name); }
     else { const _sel=document.getElementById('loginTeacher'); let sv='';try{sv=localStorage.xlUser||''}catch(e){} if(sv&&TBYNAME[sv]&&_sel)_sel.value=sv; document.getElementById('login').style.display=''; }
@@ -2012,6 +2013,12 @@ function init(){
   loadTeachers(function(){
     fixTeachers();renderLoginTiles();renderRankRules(); if(/[?&#]admin/.test(location.href)) pickAdmin();
     document.getElementById('loginTeacher').innerHTML=TEACHERS.map(t=>`<option value="${t.name}">${t.no}　${t.name}</option>`).join('');
+    if(/[?&#]admin/.test(location.href)){
+      if(secGet('sec_tok')&&secGet('sec_admin')==='1'){ document.getElementById('login').style.display='none'; enterAdmin(); return; }
+      try{ sessionStorage.removeItem('sso_tried'); }catch(e){}
+      if(ssoFromPoints()) return;
+      document.getElementById('login').style.display=''; return;
+    }
     let saved=null;try{saved=localStorage.xlUser}catch(e){}
     if(saved&&TBYNAME[saved]&&secGet('sec_tok'))enterApp(saved);
     else if(ssoFromPoints())return;
