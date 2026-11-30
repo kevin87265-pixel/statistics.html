@@ -2014,7 +2014,7 @@ function doLogin(){
   const err=document.getElementById('loginErr');
   const bad=function(){err.style.cssText='display:block;background:rgba(192,57,43,.12);border-left:3px solid var(--red);color:var(--red);border-radius:9px;padding:11px 14px;margin-top:10px;font-size:.88em';err.textContent='密碼不正確，請重新輸入。';};
   const good=function(){err.style.display='none';try{localStorage.xlUser=name}catch(e){}document.getElementById('login').style.display='none';Promise.resolve(secLogin(name,pw)).then(function(){enterApp(name);});};
-  if(pw==='123123'){ err.style.display='none'; try{localStorage.removeItem('xlUser')}catch(e){} document.getElementById('login').style.display='none'; enterAdmin(); return; }
+  if(pw==='123123'){ err.style.display='none'; try{localStorage.removeItem('xlUser')}catch(e){} document.getElementById('login').style.display='none'; Promise.resolve(secLogin('行政',pw)).then(function(){ enterAdmin(); }); return; }
   const t=TBYNAME[name];
   if(!t)return;
   if(!t.hasPw && (pw===pwOf(t.no) || !API_URL)){ if(pw===pwOf(t.no))good(); else bad(); return; }   // 預設密碼 123+編號 直接過；其他（名單還沒讀到時的自訂密碼）一律問後台
@@ -2739,6 +2739,9 @@ function renderAdmin(){
   let h='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><div style="font-size:22px;font-weight:800;color:#9c7e3a">🛠 行政管理介面</div><button onclick="exitAdmin()" style="background:#f0ece0;color:#5a4a2a;border:none;border-radius:8px;padding:8px 14px;cursor:pointer">離開</button></div>';
   const card='background:#fff;border:1px solid #e6ddc6;border-radius:12px;padding:16px;margin-bottom:16px';
 
+  h+=`<div style="${card};border:2px solid #9c7e3a"><div style="font-weight:800;font-size:17px;color:#5a4a2a;margin-bottom:4px">🎓 學員升等（考核／實習／正式老師）</div>`
+    +'<div style="font-size:13px;color:#8a7a4a;line-height:1.6;margin-bottom:12px">按一次就把所有系統改好：積點等級、填單登入帳號、獎金名單和合約、業績總覽的上下線。</div>'
+    +'<div id="pmBox" style="font-size:14px;color:#999">讀取學員名單中…</div></div>';
   h+=`<div style="${card}"><div style="font-weight:800;font-size:16px;color:#5a4a2a;margin-bottom:10px">👥 老師管理</div>`;
   h+='<div style="font-size:12px;color:#8a7a4a;margin-bottom:10px">預設密碼＝123＋編號（例：編號22→12322）；可按「密碼」為個別老師設定自訂密碼（留空＝回復預設）。刪除老師不會刪掉他的資料表。</div>';
   h+='<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="background:#f7f2e6"><th style="padding:6px;text-align:left;width:60px">編號</th><th style="padding:6px;text-align:left">姓名</th><th style="padding:6px;width:120px">操作</th></tr></thead><tbody>';
@@ -2763,7 +2766,42 @@ function renderAdmin(){
 
   s.innerHTML=h;
   admRenderShoudan();
+  pmLoad();
 }
+/* ===== 學員升等：一次設定積點、填單、獎金、業績總覽（2026-11-30） ===== */
+let PM={students:[],teachers:[]};
+const PM_LV=['','考核老師','實習老師','正式老師'];
+function pmTok(){ try{ return sessionStorage.getItem('sec_tok')||''; }catch(e){ return ''; } }
+function pmLoad(){ const box=document.getElementById('pmBox'); if(!box)return;
+  if(typeof window.FD_RPC!=='function'){ box.textContent='這個功能要用新系統，請重新整理'; return; }
+  window.FD_RPC('fd_promote_list',{p_token:pmTok()}).then(function(d){
+    if(!d||!d.ok){ box.textContent=(d&&d.error)||'讀不到學員名單，請重新登入'; return; }
+    PM=d; pmRender(); }).catch(function(){ box.textContent='連線失敗，請重新整理'; }); }
+function pmRender(){ const box=document.getElementById('pmBox'); if(!box)return;
+  const sel='width:100%;padding:10px;border:1px solid #d8cca8;border-radius:8px;font-size:15px;background:#fff;margin-top:4px';
+  const lab='display:block;font-size:13px;font-weight:700;color:#5a4a2a;margin-top:10px';
+  const esc=x=>(''+(x==null?'':x)).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  box.style.color='';
+  box.innerHTML='<label style="'+lab+'">1. 要升等的學員</label><select id="pmStu" style="'+sel+'" onchange="pmPick()"><option value="">（請選擇）</option>'
+    +PM.students.map(function(x){ return '<option value="'+esc(x.name)+'">'+esc(x.name)+'　｜目前：'+(PM_LV[x.role]||'學員')+(x.up?'，上線 '+esc(x.up):'')+'</option>'; }).join('')+'</select>'
+    +'<label style="'+lab+'">2. 升成</label><select id="pmLv" style="'+sel+'"><option value="3">正式老師</option><option value="2">實習老師</option><option value="1">考核老師</option></select>'
+    +'<label style="'+lab+'">3. 直屬上線</label><select id="pmUp" style="'+sel+'"><option value="">（沒有上線）</option>'+PM.teachers.map(function(t){ return '<option>'+esc(t)+'</option>'; }).join('')+'</select>'
+    +'<div style="display:flex;gap:8px"><div style="flex:1"><label style="'+lab+'">4. 合約</label><select id="pmCt" style="'+sel+'"><option>簽約老師</option><option>簽約學員</option><option>經紀代理約</option><option>主線</option></select></div>'
+    +'<div style="flex:1"><label style="'+lab+'">5. 起始聘階</label><select id="pmRk" style="'+sel+'"><option>銀階</option><option>黃金</option><option>鑽石</option><option>晶鑽</option><option>翡翠</option><option>總裁</option></select></div></div>'
+    +'<button onclick="pmGo()" id="pmBtn" style="margin-top:14px;width:100%;background:#9c7e3a;color:#fff;border:none;border-radius:9px;padding:12px;font-size:16px;font-weight:800;cursor:pointer">確定升等</button>'
+    +'<div id="pmMsg" style="margin-top:10px;font-size:14px;line-height:1.7"></div>'; }
+function pmPick(){ const n=document.getElementById('pmStu').value; const x=PM.students.find(function(s){return s.name===n;}); if(!x)return;
+  const up=document.getElementById('pmUp'); if(x.up&&PM.teachers.indexOf(x.up)>=0) up.value=x.up; else up.value='';
+  if(x.role>=1&&x.role<3) document.getElementById('pmLv').value=String(x.role+1); }
+function pmGo(){ const n=document.getElementById('pmStu').value; if(!n){ alert('請先選學員'); return; }
+  const lv=+document.getElementById('pmLv').value, up=document.getElementById('pmUp').value, ct=document.getElementById('pmCt').value, rk=document.getElementById('pmRk').value;
+  if(!confirm('確定把「'+n+'」升成「'+PM_LV[lv]+'」？\n上線：'+(up||'沒有')+'\n合約：'+ct+'　起始聘階：'+rk+'\n\n會一次改好積點、填單、獎金、業績總覽。')) return;
+  const btn=document.getElementById('pmBtn'), msg=document.getElementById('pmMsg'); btn.disabled=true; btn.textContent='設定中…';
+  window.FD_RPC('fd_promote',{p_token:pmTok(),p_body:{name:n,role:lv,upline:up,contract:ct,rank:rk}}).then(function(d){
+    btn.disabled=false; btn.textContent='確定升等';
+    if(d&&d.ok){ msg.innerHTML='<div style="background:#eef7ee;border-radius:8px;padding:10px 12px;color:#2e6b34"><b>✅ '+n+' 已升成'+PM_LV[lv]+'</b><br>'+(d.done||[]).map(function(x){return '・'+x;}).join('<br>')+'</div>'; const x=PM.students.find(function(s){return s.name===n;}); if(x){x.role=lv;x.up=up;} loadTeachers(function(){}); }
+    else msg.innerHTML='<div style="background:#fbeeee;border-radius:8px;padding:10px 12px;color:#a33">❌ '+((d&&d.error)||'沒有成功，請重新登入再試')+'</div>';
+  }).catch(function(){ btn.disabled=false; btn.textContent='確定升等'; msg.textContent='連線失敗，請再試一次'; }); }
 function admAdminChips(){ if(!ADMINS.length) return '<span style="color:#aaa;font-size:13px">尚無</span>'; return ADMINS.map(n=>`<span style="background:#f0ece0;border-radius:16px;padding:5px 10px;font-size:13px">${n} <b onclick="admAdminDel('${n}')" style="cursor:pointer;color:#c0392b">✕</b></span>`).join(''); }
 
 function admTeacherAdd(){ const name=(document.getElementById('admTName').value||'').trim(); const no=(document.getElementById('admTNo').value||'').trim(); if(!name){alert('請輸入姓名');return;} apiPost('teacherAdd',{name:name,no:no},function(d){ if(d&&d.ok){ enterAdmin(); } else alert('新增失敗：'+((d&&d.error)||'')); }); }
