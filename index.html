@@ -1209,7 +1209,18 @@ function renderLoginTiles(){
     return `<button type="button" class="lt${internal?' in':''}" data-n="${hx(t.name)}" style="--c:${col}" onclick="pickLogin(this.dataset.n)"><span class="ltnum">${t.no}</span>${r?badgeSVG(r.k,paletteOf(t.name)):`<span class="ltno">${internal?'🏛':isIntern(t.name)?'🌱':'🔒'}</span>`}<span class="ltn">${hx(t.name)}</span>${r?`<span class="ltr">${r.k}</span>`:isIntern(t.name)?'<span class="ltr" style="color:#9a8a68">實習</span>':''}</button>`;
   }).join('');
 }
+/* 行政登入入口：網址加 ?admin 直接顯示行政密碼框（2026-11-30） */
+function pickAdmin(){
+  window.__admMode=true;
+  const sel=document.getElementById('loginTeacher'); if(sel) sel.value='';
+  document.querySelectorAll('.lt').forEach(b=>b.classList.remove('on'));
+  const card=document.querySelector('.lgcard'); if(card) card.style.setProperty('--lc','#5a4a2a');
+  const who=document.getElementById('lgWho'); if(who) who.innerHTML='<span>🛠 行政管理登入</span>';
+  document.getElementById('lgPwBox').classList.add('show');
+  const pw=document.getElementById('loginPw'); setTimeout(function(){ const bx=document.getElementById('lgPwBox'); if(bx&&bx.scrollIntoView) bx.scrollIntoView({block:'center'}); if(pw){ pw.value=''; try{pw.focus({preventScroll:true});}catch(e){} } },300);
+}
 function pickLogin(n){
+  window.__admMode=false;
   const sel=document.getElementById('loginTeacher'); if(sel) sel.value=n;
   document.querySelectorAll('.lt').forEach(b=>b.classList.toggle('on',b.dataset.n===n));
   const r=rankOfName(n); const pal=r?paletteOf(n):null;
@@ -1999,7 +2010,7 @@ function init(){
   loadOpenCfg();
   loadSysCfg();
   loadTeachers(function(){
-    fixTeachers();renderLoginTiles();renderRankRules();
+    fixTeachers();renderLoginTiles();renderRankRules(); if(/[?&#]admin/.test(location.href)) pickAdmin();
     document.getElementById('loginTeacher').innerHTML=TEACHERS.map(t=>`<option value="${t.name}">${t.no}　${t.name}</option>`).join('');
     let saved=null;try{saved=localStorage.xlUser}catch(e){}
     if(saved&&TBYNAME[saved]&&secGet('sec_tok'))enterApp(saved);
@@ -2015,8 +2026,9 @@ function doLogin(){
   const bad=function(){err.style.cssText='display:block;background:rgba(192,57,43,.12);border-left:3px solid var(--red);color:var(--red);border-radius:9px;padding:11px 14px;margin-top:10px;font-size:.88em';err.textContent='密碼不正確，請重新輸入。';};
   const good=function(){err.style.display='none';try{localStorage.xlUser=name}catch(e){}document.getElementById('login').style.display='none';Promise.resolve(secLogin(name,pw)).then(function(){enterApp(name);});};
   if(pw==='123123'){ err.style.display='none'; try{localStorage.removeItem('xlUser')}catch(e){} document.getElementById('login').style.display='none'; Promise.resolve(secLogin('行政',pw)).then(function(){ enterAdmin(); }); return; }
+  if(window.__admMode){ bad(); return; }   // 行政登入框只接受行政密碼
   const t=TBYNAME[name];
-  if(!t)return;
+  if(!t){ bad(); return; }
   if(!t.hasPw && (pw===pwOf(t.no) || !API_URL)){ if(pw===pwOf(t.no))good(); else bad(); return; }   // 預設密碼 123+編號 直接過；其他（名單還沒讀到時的自訂密碼）一律問後台
   if(!API_URL){ bad(); return; }
   // 直接用 login 驗密碼（順便拿登入憑證）；每次最多等 12 秒、自動再試一次
