@@ -1215,7 +1215,7 @@ function pickAdmin(){
   const sel=document.getElementById('loginTeacher'); if(sel) sel.value='';
   document.querySelectorAll('.lt').forEach(b=>b.classList.remove('on'));
   const card=document.querySelector('.lgcard'); if(card) card.style.setProperty('--lc','#5a4a2a');
-  const who=document.getElementById('lgWho'); if(who) who.innerHTML='<span>🛠 行政管理登入</span>';
+  const who=document.getElementById('lgWho'); if(who) who.innerHTML='<span>🛠 行政管理登入</span><small style="display:block;font-size:.8em;color:#8a7a4a;margin-top:2px">輸入行政帳號 admin 的密碼</small>';
   document.getElementById('lgPwBox').classList.add('show');
   const pw=document.getElementById('loginPw'); setTimeout(function(){ const bx=document.getElementById('lgPwBox'); if(bx&&bx.scrollIntoView) bx.scrollIntoView({block:'center'}); if(pw){ pw.value=''; try{pw.focus({preventScroll:true});}catch(e){} } },300);
 }
@@ -2033,7 +2033,17 @@ function doLogin(){
   const bad=function(){err.style.cssText='display:block;background:rgba(192,57,43,.12);border-left:3px solid var(--red);color:var(--red);border-radius:9px;padding:11px 14px;margin-top:10px;font-size:.88em';err.textContent='密碼不正確，請重新輸入。';};
   const good=function(){err.style.display='none';try{localStorage.xlUser=name}catch(e){}document.getElementById('login').style.display='none';Promise.resolve(secLogin(name,pw)).then(function(){enterApp(name);});};
   if(pw==='123123'){ err.style.display='none'; try{localStorage.removeItem('xlUser')}catch(e){} document.getElementById('login').style.display='none'; Promise.resolve(secLogin('行政',pw)).then(function(){ enterAdmin(); }); return; }
-  if(window.__admMode){ bad(); return; }   // 行政登入框只接受行政密碼
+  if(window.__admMode){   // 行政登入框：也接受積點行政帳號 admin 的密碼（同一組帳號）
+    if(typeof window.FD_RPC!=='function'){ bad(); return; }
+    window.FD_RPC('mg_login',{p_user:'admin',p_pass:pw}).then(function(m){
+      if(!(m&&m.ok&&m.token&&m.account&&m.account.type==='super')){ bad(); return; }
+      try{ localStorage.setItem('miiragic_token',m.token); }catch(e){}
+      return window.FD_RPC('fd_login_mg',{p_mg_token:m.token}).then(function(d){
+        if(!(d&&d.ok&&d.admin)){ bad(); return; }
+        secSet('sec_tok',d.token); secSet('sec_who','行政'); secSet('sec_admin','1');
+        err.style.display='none'; document.getElementById('login').style.display='none'; enterAdmin(); });
+    }).catch(function(){ bad(); });
+    return; }
   const t=TBYNAME[name];
   if(!t){ bad(); return; }
   if(!t.hasPw && (pw===pwOf(t.no) || !API_URL)){ if(pw===pwOf(t.no))good(); else bad(); return; }   // 預設密碼 123+編號 直接過；其他（名單還沒讀到時的自訂密碼）一律問後台
