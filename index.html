@@ -1303,7 +1303,20 @@ function fiRemove(btn){ const box=btn.closest('#fahuiItems')||document; const n=
 const EXTRA_TEACHERS=[{name:'康瑋齊',no:20,intern:0},{name:'陳博隆',no:21,intern:1},{name:'黃宇廷',no:22,intern:1}];
 const FIXED_NO={'公司內部':88,'靈應壇':99};
 let SERVER_NAMES=null;
-function isIntern(n){return EXTRA_TEACHERS.some(t=>t.name===n&&t.intern);}
+let DYN_INTERN={};
+function isIntern(n){return EXTRA_TEACHERS.some(t=>t.name===n&&t.intern)||!!DYN_INTERN[n];}
+/* 2026-12-04 行政「學員升等」後自動生效：正式老師解鎖專屬填單頁、考核／實習顯示實習 */
+function loadTeacherStatus(){
+  if(typeof window.FD_RPC!=='function') return;
+  window.FD_RPC('fd_teacher_status',{}).then(function(d){
+    if(!d||!d.ok||!d.list) return; let ch=false;
+    d.list.forEach(function(x){
+      if(x.role===3&&!OFFICIAL[x.name]){ OFFICIAL[x.name]=x.rank||'銀階'; PROFILE_DEFAULT[x.name]={formal:true,cum:CUM[x.name]||0,goal:GOAL_DEFAULT[x.name]||30000}; delete DYN_INTERN[x.name]; ch=true; }
+      else if((x.role===1||x.role===2)&&!OFFICIAL[x.name]&&!DYN_INTERN[x.name]){ DYN_INTERN[x.name]=1; ch=true; }
+    });
+    if(ch){ try{ renderLoginTiles(); }catch(e){} try{ if(TEACHER) renderHero(); }catch(e){} }
+  }).catch(function(){});
+}
 function fixTeacherList(list){
   const out=(list||[]).map(t=>Object.assign({},t,FIXED_NO[t.name]?{no:FIXED_NO[t.name],hasPw:false}:{}));
   EXTRA_TEACHERS.forEach(x=>{ if(!out.some(t=>t.name===x.name)) out.push({name:x.name,no:x.no,hasPw:false,shoudan:[]}); });
@@ -2006,6 +2019,7 @@ function ssoFromPoints(){
   return true;
 }
 function init(){
+  loadTeacherStatus();
   if(!API_URL)document.getElementById('setupNote').innerHTML='<div class="banner info">⚙ 尚未設定後端網址：請先部署 Code.gs，把 /exec 網址貼到本檔 API_URL。</div>';
   fillMonths();
   loadOpenCfg();
