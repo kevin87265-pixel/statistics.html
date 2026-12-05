@@ -47,6 +47,7 @@
   function cleanRow(cat,b){ var T=TPL[cat], o={};
     Object.keys(T.map).forEach(function(f){ var v=b[f]; if(v==null)v=''; if(f==='生日別'&&!v)v='農'; o[f]=S(v); });
     if(cat==='還陰債'&&o['牒文類別']) o['牒文類別']=o['牒文類別'].replace('拔薦牒文','');
+    if(b['筆記']!=null&&(''+b['筆記']).trim()!=='') o['筆記']=S(b['筆記']);   // 2026-12-05 自己看的筆記：存資料庫、寫到試算表 Y 欄，不進疏文
     return o; }
   function douType(t){ t=(''+t).trim(); if(t==='VIP贈送年斗')return'贈送年斗'; if(t==='令牌加購')return'令牌'; if(t==='五行年斗')return'五行年斗'; if(t==='五行季斗')return'五行季斗'; if(t==='季斗加購')return'季斗'; return'年斗'; }
   function isProduced(o){ return (''+(o['疏文狀態']||'')).indexOf('已出')>=0; }

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head>
-<script src="fd-shim.js?v=5"></script>
+<script src="fd-shim.js?v=6"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f6f2ea">
@@ -1770,11 +1770,11 @@ const CATS_ORDER=['法會','斗燈','還陰債','祭改','普桌'];
 
 /* 後端欄位（與 Code.gs 一致；collect 依此逐欄收集）*/
 const COLS={
- '法會':['收單人','公司行號','項目','份數','姓名','生日別','生日年','生日月','生日日','時辰','居住地址','祈願'],
- '斗燈':['收單人','加購類型','斗種','份數','姓名','生日年','生日月','生日日','時辰','居住地址','令牌字或祈願','祈願'],
- '還陰債':['收單人','牒文類別','份數','陽世報恩人','報恩人居住地址','祈願','亡者生日年','亡者生日月','亡者生日日','時辰','卒于年','卒于月','卒于日','歲數','姓','公姑娘媽','名','考妣','神位地址','先祖名'],
- '祭改':['收單人','公司行號','份數','姓名','生日別','生日年','生日月','生日日','時辰','居住地址','性別','衣服'],
- '普桌':['收單人','公司行號','份數','姓名','居住地址','備註','捐掉或寄回']
+ '法會':['收單人','公司行號','項目','份數','姓名','生日別','生日年','生日月','生日日','時辰','居住地址','祈願','筆記'],
+ '斗燈':['收單人','加購類型','斗種','份數','姓名','生日年','生日月','生日日','時辰','居住地址','令牌字或祈願','祈願','筆記'],
+ '還陰債':['收單人','牒文類別','份數','陽世報恩人','報恩人居住地址','祈願','亡者生日年','亡者生日月','亡者生日日','時辰','卒于年','卒于月','卒于日','歲數','姓','公姑娘媽','名','考妣','神位地址','先祖名','筆記'],
+ '祭改':['收單人','公司行號','份數','姓名','生日別','生日年','生日月','生日日','時辰','居住地址','性別','衣服','筆記'],
+ '普桌':['收單人','公司行號','份數','姓名','居住地址','備註','捐掉或寄回','筆記']
 };
 
 /* 法會客戶欄位（項目另由多項目區處理）*/
@@ -1784,7 +1784,8 @@ const FAHUI_CUST=[
  {type:'ymd',cal:1,conv:1,y:'生日年',m:'生日月',d:'生日日',calk:'生日別',label:'生日',rk:'生日年'},
  {k:'時辰',type:'select',opts:SHICHEN},
  {k:'居住地址',type:'text',req:1},
- {k:'公司行號',type:'text'}
+ {k:'公司行號',type:'text'},
+ {k:'筆記',type:'text',label:'筆記（自己看的，不會上疏文）'}
 ];
 
 /* 斗燈/祭改/普桌 通用欄位 */
@@ -1798,7 +1799,8 @@ const FIELDS={
    {k:'居住地址',type:'text',req:1},
    {k:'性別',type:'select',opts:['','男','女'],req:1},
    {k:'衣服',type:'select',opts:['','有','無']},
-   {k:'公司行號',type:'text'}
+   {k:'公司行號',type:'text'},
+   {k:'筆記',type:'text',label:'筆記（自己看的，不會上疏文）'}
  ],
  '普桌':[
    {sh:1,k:'收單人',label:'收單人/下線老師',type:'select',from:'shoudan'},
@@ -1807,7 +1809,8 @@ const FIELDS={
    {k:'居住地址',type:'text',req:1},
    {k:'捐掉或寄回',type:'select',opts:['','捐掉','寄回'],req:1},
    {k:'公司行號',type:'text',label:'公司行號(公司填名稱+負責人)'},
-   {k:'備註',type:'text',label:'備註(想上疏文的家人姓名)'}
+   {k:'備註',type:'text',label:'備註(想上疏文的家人姓名)'},
+   {k:'筆記',type:'text',label:'筆記（自己看的，不會上疏文）'}
  ]
 };
 
@@ -1817,7 +1820,8 @@ const YIN_TOP=[
  {k:'牒文類別',type:'select',opts:['','個人正魂','冤親債主','歷代祖先','地基主','嬰靈','獸魂','辭祖'],req:1,onchg:'renderYinDetail'},
  {k:'份數',type:'num',req:1,def:1},
  {k:'陽世報恩人',label:'陽世報恩人(報名者)',type:'text',req:1,oninp:'yinAuto'},
- {k:'報恩人居住地址',type:'text',req:1}
+ {k:'報恩人居住地址',type:'text',req:1},
+ {k:'筆記',type:'text',label:'筆記（自己看的，不會上疏文）'}
 ];
 const YDEF={
  '生日':{type:'ymd',y:'亡者生日年',m:'亡者生日月',d:'亡者生日日',label:'亡者生日(國曆)',eg:'國曆，例：45 6 3（不知可空白）'},
@@ -1861,7 +1865,8 @@ const DOU_TOP=[
  {type:'ymd',cal:1,conv:1,calk:'生日別',y:'生日年',m:'生日月',d:'生日日',label:'生日'},
  {k:'時辰',type:'select',opts:SHICHEN},
  {k:'居住地址',type:'text',req:1},
- {k:'祈願',type:'text',max:50}
+ {k:'祈願',type:'text',max:50},
+ {k:'筆記',type:'text',label:'筆記（自己看的，不會上疏文）'}
 ];
 const DOUDEF={
  '斗種':{k:'斗種',type:'select',opts:['','月老斗','財神斗','貴人斗','化煞斗','開運斗']},
@@ -2611,7 +2616,8 @@ function loadList(){
   }).catch(e=>setStatus('連線失敗（檢查 API 網址/部署權限）','err'));
 }
 function esc(s){return (''+(s==null?'':s)).replace(/[\'"<>&`]/g,'');}
-function entryLabel(cat,e){
+function entryLabel(cat,e){ const r=entryLabel0(cat,e); if(e&&e['筆記']) r[1]+='　📝'+e['筆記']; return r; }
+function entryLabel0(cat,e){
   if(cat==='法會')return [e.姓名||'(未填)', `${e.項目||''} ×${e.份數||0}${e.祈願?' · 祈願:'+e.祈願:''}`];
   if(cat==='斗燈')return [e.姓名||'(未填)', `${e.斗種||''}（${e.加購類型||''}）×${e.份數||0}`];
   if(cat==='還陰債')return [e.陽世報恩人||'(未填)', `${e.牒文類別||''} ×${e.份數||0}`];
