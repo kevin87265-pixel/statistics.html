@@ -1859,7 +1859,7 @@ const CATDESC={'法會':'先勾選項目與份數（可多個），再填一次�
 const GANZHI=['','甲','乙','丙','丁','戊','己','庚','辛','壬','癸','子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
 const DOU_TOP=[
  {sh:1,k:'收單人',type:'select',from:'shoudan'},
- {k:'加購類型',type:'select',opts:['','單筆加購','季斗加購','令牌加購','五行年斗','五行季斗','VIP贈送年斗'],req:1,onchg:'renderDouDetail'},
+ {k:'加購類型',type:'select',opts:['',{v:'單筆加購',t:'年斗（單筆加購）'},{v:'季斗加購',t:'季斗（季斗加購）'},'令牌加購','五行年斗','五行季斗','VIP贈送年斗'],req:1,onchg:'renderDouDetail'},
  {k:'份數',type:'num',req:1,def:1},
  {k:'姓名',type:'text',req:1},
  {type:'ymd',cal:1,conv:1,calk:'生日別',y:'生日年',m:'生日月',d:'生日日',label:'生日'},
