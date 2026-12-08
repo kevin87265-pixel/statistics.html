@@ -165,15 +165,54 @@
     return parts.map(function(x){return x.trim();}).filter(Boolean);
   }
   var HDR={'姓名':['姓名','名字','信眾','報名者','陽世報恩人'],'生日年':['生日-年','生日年','年','出生年'],'生日月':['生日-月','生日月','月'],'生日日':['生日-日','生日日','日'],'時辰':['時辰'],'居住地址':['居住地址','地址','住址'],'項目':['項目'],'份數':['份數','數量'],'祈願':['祈願','願望','心願'],'備註':['備註','備註(若無則免填)'],'公司行號':['公司行號','公司'],'收單人':['收單人'],'生日別':['生日-農曆','生日別','農國曆']};
+  /* 沒有標題列（老師直接從舊試算表選幾列複製）→ 看每一欄的內容猜是什麼欄位（2026-12-09） */
+  function guessCols(rows){
+    var nc=0; rows.forEach(function(r){ nc=Math.max(nc,r.length); });
+    var vals=[]; for(var c=0;c<nc;c++){ vals.push(rows.map(function(r){return (r[c]||'').trim();}).filter(Boolean)); }
+    function share(c,re){ var v=vals[c]; if(!v.length) return 0; return v.filter(function(x){return re.test(x);}).length/v.length; }
+    function allNum(c,lo,hi){ var v=vals[c]; return v.length>0&&v.every(function(x){ var n=parseInt((''+x).replace('閏',''),10); return /^閏?\d{1,4}$/.test(x)&&n>=lo&&n<=hi; }); }
+    var used={}, idx={};
+    function take(k,c){ idx[k]=c; used[c]=1; }
+    var teachers={}; try{ Object.keys(TBYNAME||{}).forEach(function(n){ teachers[n]=1; }); }catch(e){}
+    try{ if(typeof TEACHER!=='undefined') teachers[TEACHER]=1; }catch(e){}
+    var itemRe=new RegExp('^('+ITEMS_ALL.concat(Object.keys(ITEM_ALIAS)).map(function(s){return s.replace(/[()]/g,'\\$&');}).join('|')+')$');
+    for(c=0;c<nc;c++){
+      if(!vals[c].length) continue;
+      if(idx['項目']===undefined&&share(c,itemRe)>=.6){ take('項目',c); continue; }
+      if(idx['時辰']===undefined&&share(c,new RegExp('^(['+HOURS+'])時?$|^吉'))>=.6){ take('時辰',c); continue; }
+      if(idx['生日別']===undefined&&share(c,/^(農|國|陽)曆?$/)>=.6){ take('生日別',c); continue; }
+      if(idx['居住地址']===undefined&&share(c,/(市|縣).*(路|街|道|巷|里|村|號|區|鄉|鎮)/)>=.5){ take('居住地址',c); continue; }
+    }
+    /* 生日：連續三欄數字（年 月 日）；或一欄寫成 70/5/3 */
+    for(c=0;c+2<nc;c++){
+      if(used[c]||used[c+1]||used[c+2]) continue;
+      if(allNum(c,1,2100)&&allNum(c+1,1,12)&&allNum(c+2,1,31)){ take('生日年',c); take('生日月',c+1); take('生日日',c+2); break; }
+    }
+    if(idx['生日年']===undefined){ for(c=0;c<nc;c++){ if(!used[c]&&share(c,/^\d{2,4}\s*[\/\.\-年]\s*閏?\d{1,2}\s*[\/\.\-月]\s*\d{1,2}日?$/)>=.6){ take('__ymd',c); break; } } }
+    /* 序號（第一欄、一路往上加的數字）先排除 */
+    if(!used[0]&&allNum(0,1,99999)){ var v0=vals[0].map(function(x){return parseInt(x,10);}), inc=true; for(var i=1;i<v0.length;i++) if(v0[i]<=v0[i-1]) inc=false; if(inc&&v0.length>1) used[0]=1; }
+    /* 份數：剩下的小數字欄 */
+    for(c=0;c<nc;c++){ if(!used[c]&&allNum(c,1,50)){ take('份數',c); break; } }
+    /* 收單人：內容都是老師名字的那欄 */
+    for(c=0;c<nc;c++){ if(!used[c]&&vals[c].length&&vals[c].every(function(x){return teachers[x];})){ take('收單人',c); break; } }
+    /* 姓名：2–4 個中文字的欄，選最靠近生日左邊的那欄 */
+    var anchor=idx['生日年']!==undefined?idx['生日年']:(idx['__ymd']!==undefined?idx['__ymd']:nc), best=-1;
+    for(c=0;c<nc;c++){ if(!used[c]&&share(c,/^[一-鿿]{2,4}$/)>=.6){ if(best<0||(c<anchor&&(best>anchor||c>best))) best=c; } }
+    if(best>=0) take('姓名',best);
+    /* 祈願：地址後面、字比較多的文字欄 */
+    for(c=(idx['居住地址']!==undefined?idx['居住地址']+1:0);c<nc;c++){ if(!used[c]&&vals[c].length&&share(c,/^[^\d]{3,}/)>=.5){ take('祈願',c); break; } }
+    return idx;
+  }
   function parseTable(text){
     var lines=text.replace(/\r/g,'').split('\n').filter(function(x){return x.trim();}).map(function(L){return L.split('\t');});
     if(!lines.length) return [];
     var head=lines[0].map(function(x){return x.trim();}), idx={}, hasHead=false;
     Object.keys(HDR).forEach(function(k){ head.forEach(function(h,i){ if(idx[k]===undefined&&HDR[k].indexOf(h)>=0){ idx[k]=i; hasHead=true; } }); });
     var body=hasHead?lines.slice(1):lines;
-    if(!hasHead){ idx={'姓名':0,'生日年':1,'生日月':2,'生日日':3,'時辰':4,'居住地址':5,'項目':6,'份數':7,'祈願':8}; }
+    if(!hasHead){ idx=guessCols(body); }
     return body.map(function(r){ var o={};
       Object.keys(idx).forEach(function(k){ var v=(r[idx[k]]||'').trim(); if(v) o[k]=v; });
+      if(o['__ymd']){ var bm=o['__ymd'].match(/(\d{2,4})\s*[\/\.\-年]\s*(閏?\d{1,2})\s*[\/\.\-月]\s*(\d{1,2})/); if(bm){ o['生日年']=bm[1]; o['生日月']=bm[2]; o['生日日']=bm[3]; } delete o['__ymd']; }
       if(o['生日年']) o['生日年']=rocY(o['生日年']);
       if(o['時辰']) o['時辰']=o['時辰'].replace('時','');
       if(o['生日別']) o['生日別']=/國|陽/.test(o['生日別'])?'國':'農'; else o['生日別']='農';
@@ -186,7 +225,7 @@
     var cat=CURCAT||'法會';
     if(['法會','普桌','祭改','斗燈'].indexOf(cat)<0){ toast('「'+cat+'」請用一般填單；貼上名單支援 法會、斗燈、祭改、普桌'); return; }
     var m=document.createElement('div'); m.className='fdt-mask'; m.id='fdtPaste';
-    m.innerHTML='<div class="fdt-pan"><h3>📋 貼上名單（'+H(cat)+'）</h3><p class="sub">把客人在 LINE 傳的資料，或 Excel 選起來的表格，整段貼在下面。一位客人一段（中間空一行），系統會自動拆好，你確認後再送出。</p>'+
+    m.innerHTML='<div class="fdt-pan"><h3>📋 貼上名單（'+H(cat)+'）</h3><p class="sub">把客人在 LINE 傳的資料，或<b>舊試算表／Excel 直接選幾列複製</b>（不用連標題），整段貼在下面。一位客人一段（中間空一行），系統會自動拆好，你確認後再送出。</p>'+
       '<textarea id="fdtTxt" placeholder="例如：\n王小明\n農曆 70年5月3日 午時\n台中市南屯區大墩四街263號\n補財 1份、補庫 1份\n\n陳美麗 國曆1985/8/12 子時\n台北市信義區…"></textarea>'+
       (cat==='法會'?'<label class="l">沒寫項目的，預設報</label><select id="fdtDefItem"><option value="">（不預設，沒寫項目就跳過）</option>'+ITEMS_ALL.map(function(i){return '<option>'+i+'</option>';}).join('')+'</select>':'')+
       (cat==='斗燈'?'<label class="l">斗種</label><select id="fdtDou">'+['月老斗','財神斗','貴人斗','化煞斗','開運斗'].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select><label class="l">加購類型</label><select id="fdtDouT">'+['單筆加購','季斗加購','令牌加購','五行年斗','五行季斗','VIP贈送年斗'].map(function(i){return '<option>'+i+'</option>';}).join('')+'</select>':'')+

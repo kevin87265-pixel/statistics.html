@@ -1617,7 +1617,8 @@ function openCopyPanel(){
   const sel=document.getElementById('cpMonth');
   const opts=[]; let mm=MONTH;
   for(let i=0;i<12;i++){ mm=prevMonthOf(mm); opts.push(mm); }
-  sel.innerHTML=opts.map(o=>'<option value="'+o+'">'+o+'</option>').join('');
+  sel.innerHTML='<option value="M2">近 2 個月（'+opts[1]+'～'+opts[0]+'）</option><option value="M3">近 3 個月（'+opts[2]+'～'+opts[0]+'）</option>'
+    +opts.map(o=>'<option value="'+o+'">'+o+'</option>').join('');
   sel.value=src;
   copyLoad();
 }
@@ -1627,17 +1628,22 @@ function copyLoad(){
   COPY.month=src; COPY.rows=[];
   const box=document.getElementById('cpList'); if(box)box.innerHTML='<div class="prow"><span class="mt">讀取中…</span></div>';
   if(!API_URL){ if(box)box.innerHTML='<div class="prow"><span class="mt">未設定後端網址</span></div>'; return; }
-  fetch(API_URL+'?action=list&teacher='+encodeURIComponent(TEACHER)+'&month='+encodeURIComponent(src)+'&cat='+encodeURIComponent(COPY.cat))
-    .then(r=>r.json()).then(d=>{
-      COPY.rows=(d&&d.ok&&d.data&&d.data[COPY.cat])?d.data[COPY.cat]:[];
-      copyRender();
+  /* 近 2／3 個月：幾個月一起抓，同一位同一項只留最近那個月（2026-12-09） */
+  const months=[]; if(src==='M2'||src==='M3'){ let mm=MONTH; for(let i=0;i<(src==='M2'?2:3);i++){ mm=prevMonthOf(mm); months.push(mm); } } else months.push(src);
+  Promise.all(months.map(mo=>fetch(API_URL+'?action=list&teacher='+encodeURIComponent(TEACHER)+'&month='+encodeURIComponent(mo)+'&cat='+encodeURIComponent(COPY.cat))
+      .then(r=>r.json()).then(d=>((d&&d.ok&&d.data&&d.data[COPY.cat])?d.data[COPY.cat]:[]).map(e=>Object.assign({},e,{__from:mo})))))
+    .then(lists=>{
+      const seen={}, out=[];
+      lists.forEach(list=>list.forEach(e=>{ const k=copyNameOf(e)+'|'+(e['項目']||e['斗種']||'')+'|'+(e['牒文類別']||''); if(seen[k])return; seen[k]=1; out.push(e); }));
+      COPY.rows=out; copyRender();
     }).catch(()=>{ if(box)box.innerHTML='<div class="prow"><span class="mt">連線失敗</span></div>'; });
 }
 function copyNameOf(e){ return (''+(e['姓名']||e['陽世報恩人']||'')).trim(); }
 function copyIsVip(nm){ for(let i=0;i<CONTACTS.length;i++) if((''+CONTACTS[i]['姓名']).trim()===nm&&CONTACTS[i]['常客'])return true; return false; }
 function copyRender(){
   const box=document.getElementById('cpList'); if(!box)return;
-  if(!COPY.rows.length){ box.innerHTML='<div class="prow"><span class="mt">'+COPY.month+' 的「'+COPY.cat+'」沒有資料。</span></div>'; return; }
+  if(!COPY.rows.length){ box.innerHTML='<div class="prow"><span class="mt">'+(/^M\d/.test(COPY.month)?'這幾個月':COPY.month)+' 的「'+COPY.cat+'」沒有資料。</span></div>'; return; }
+  const multi=/^M\d/.test(COPY.month);
   const has={}; (DATA[COPY.cat]||[]).forEach(function(e){ has[copyNameOf(e)]=true; });
   const fa=COPY.cat==='法會';
   box.innerHTML=COPY.rows.map(function(e,i){
@@ -1647,6 +1653,7 @@ function copyRender(){
     const head='<div style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cp_'+i+'" data-vip="'+(copyIsVip(nm)?1:0)+'"'+(e.__on?' checked':'')+' onchange="COPY.rows['+i+'].__on=this.checked">'
       +'<b style="min-width:70px">'+acEsc(nm||'(未填)')+(copyIsVip(nm)?' <span style="color:#e8b93b">★</span>':'')+'</b>'
       +(fa?'':'<span class="mt" style="flex:1">'+acEsc(lb[1])+'</span>')
+      +(multi&&e.__from?'<span class="mt" style="font-size:.78em;flex:0 0 auto">'+e.__from.slice(5)+'月</span>':'')
       +(dup?'<span class="dup">本月已有</span>':'')+'</div>';
     if(!fa) return '<div class="prow">'+head+'</div>';
     const it=e['項目']||'', q=parseInt(e['份數'],10)||1;
@@ -1685,7 +1692,7 @@ function copyGo(){
   });
   if(!rows.length){ toast('沒有勾選任何一筆'); return; }
   if(COPY.cat==='法會'&&rows.some(function(r){return !r['項目'];})){ toast('有勾選的還沒選項目'); return; }
-  if(!confirm('要把 '+rows.length+' 筆「'+COPY.cat+'」從 '+COPY.month+' 帶進 '+MONTH+' 嗎？')) return;
+  if(!confirm('要把 '+rows.length+' 筆「'+COPY.cat+'」從 '+(/^M\d/.test(COPY.month)?'前幾個月':COPY.month)+' 帶進 '+MONTH+' 嗎？')) return;
   if(!addrTypoOK(rows))return;
   if(!dupCheck(COPY.cat,rows))return;
   const btn=document.getElementById('cpGo'); if(btn){btn.disabled=true;btn.textContent='寫入中…';}
@@ -3089,5 +3096,5 @@ function admAdminDel(n){ apiPost('adminDelete',{name:n},function(d){ if(d&&d.ok)
   window.addEventListener('orientationchange', function(){ setTimeout(onVp,350); });
 })();
 </script>
-<script src="fd-tools.js?v=4"></script>
+<script src="fd-tools.js?v=5"></script>
 </body></html>
