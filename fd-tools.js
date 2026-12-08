@@ -248,7 +248,12 @@
       if(cat==='法會'){
         var its=o.__items&&o.__items.length?o.__items:(defIt?[defIt]:[]);
         if(!its.length) PASTE.push({o:Object.assign({},base,{項目:'',份數:base['份數']||'1'}),on:false,warn:'沒有寫項目'});
-        its.forEach(function(it){ PASTE.push({o:Object.assign({},base,{項目:it,份數:base['份數']||'1'}),on:true}); });
+        its.forEach(function(it){ var oo=Object.assign({},base,{項目:it,份數:base['份數']||'1'}), wn='';
+          /* 祈願權限關著：有公版的項目換成公版；姻緣類（要對方資料）保留原文但提醒 */
+          try{ if(typeof wishLockedFor==='function'&&wishLockedFor(it)){ var md=wishMode(it);
+            if(md==='simple'){ oo['祈願']=WISH_SIMPLE[it]; }
+            else if(oo['祈願']&&!(md==='water'&&WISH_WATER.some(function(x){return x[1]===oo['祈願'];}))) wn='祈願不是公版，送出後請到「編輯」用情境按鈕重帶'; } }catch(e){}
+          PASTE.push({o:oo,on:true,warn:wn||undefined}); });
       } else if(cat==='斗燈'){
         PASTE.push({o:Object.assign({},base,{斗種:document.getElementById('fdtDou').value,加購類型:document.getElementById('fdtDouT').value,份數:base['份數']||'1'}),on:true});
       } else if(cat==='普桌'){
