@@ -1758,9 +1758,10 @@ function cfgFor(name){
   const e={fahui:Object.assign({},g.fahui||{}),opts:{}};
   TOGGLE_CATS.forEach(c=>{ if(c in g) e[c]=g[c]; });
   Object.keys(g.opts||{}).forEach(k=>{ e.opts[k]=Object.assign({},g.opts[k]); });
-  e.wishEdit=g.wishEdit===true;
+  e.wishEdit=g.wishEdit===true; e.grid=g.grid===true;
   if(p){
     if('wishEdit' in p) e.wishEdit=p.wishEdit===true;
+    if('grid' in p) e.grid=p.grid===true;
     Object.assign(e.fahui,p.fahui||{});
     Object.keys(p.cats||{}).forEach(c=>{ e[c]=p.cats[c]; });
     Object.keys(p.opts||{}).forEach(k=>{ e.opts[k]=Object.assign(e.opts[k]||{},p.opts[k]); });
@@ -2681,7 +2682,7 @@ init();
 /* ===== 行政：項目開放設定面板 ===== */
 /* ===== 開放設定面板（2026-11-16 改版）：全部老師共用＋個別老師另外設定；老師看得到的選項行政都能開關 ===== */
 let ADM_WHO='';      /* ''＝全部老師；否則＝某位老師 */
-function admBaseCfg(){ const g=OPENCFG||{}; const e={fahui:Object.assign({},g.fahui||{}),opts:{},wishEdit:g.wishEdit===true}; TOGGLE_CATS.forEach(c=>{ if(c in g) e[c]=g[c]; }); Object.keys(g.opts||{}).forEach(k=>{ e.opts[k]=Object.assign({},g.opts[k]); }); return e; }
+function admBaseCfg(){ const g=OPENCFG||{}; const e={fahui:Object.assign({},g.fahui||{}),opts:{},wishEdit:g.wishEdit===true,grid:g.grid===true}; TOGGLE_CATS.forEach(c=>{ if(c in g) e[c]=g[c]; }); Object.keys(g.opts||{}).forEach(k=>{ e.opts[k]=Object.assign({},g.opts[k]); }); return e; }
 function admPer(name){ const g=OPENCFG||{}; return (g.per&&g.per[name])||null; }
 function admBox(cls,attrs,label,on,tag){
   return `<label class="adm-box"><input type="checkbox" class="${cls}" ${attrs} ${on?'checked':''}><span>${label}${tag?'<em class="adm-tag">個別</em>':''}</span></label>`;
@@ -2730,6 +2731,9 @@ function admRenderBody(){
   h+='<div class="adm-h">✏️ 祈願修改權限</div><div class="adm-note" style="margin-bottom:6px">勾選＝可以自己打字改祈願；不勾＝有公版的項目（補財、補庫、金／木／水／火／土姻緣…）只能用公版或情境按鈕帶入。行政帳號不受限制。</div><div>';
   h+=admBox('adm-wish','',(who?'「'+hx(who)+'」':'全部老師')+'可以自己改祈願',!!e.wishEdit,who&&('wishEdit' in per));
   h+='</div>';
+  h+='<div class="adm-h">📊 試算表模式</div><div class="adm-note" style="margin-bottom:6px">勾選＝填單頁多一個「📊 試算表模式」按鈕：欄位跟以前的試算表一樣，可以從舊試算表整塊複製貼上，存進資料庫。</div><div>';
+  h+=admBox('adm-grid','',(who?'「'+hx(who)+'」':'全部老師')+'可以用試算表模式',!!e.grid,who&&('grid' in per));
+  h+='</div>';
   h+='<div class="adm-h">法會項目</div><div class="adm-grid">';
   FAHUI_ITEMS.forEach(it=>{ h+=admBox('adm-fh',`data-it="${hx(it)}"`,hx(it),!(e.fahui&&e.fahui[it]===false),who&&(it in pf)); });
   h+='</div><div class="adm-h">分類（整類開關）</div><div class="adm-grid">';
@@ -2750,7 +2754,7 @@ function admResetWho(){
 }
 function closeAdminPanel(){ const w=document.getElementById('admPanelWrap'); if(w)w.remove(); }
 function admReadPanel(){
-  const r={fahui:{},cats:{},opts:{}}; const _w=document.querySelector('.adm-wish'); r.wishEdit=!!(_w&&_w.checked);
+  const r={fahui:{},cats:{},opts:{}}; const _w=document.querySelector('.adm-wish'); r.wishEdit=!!(_w&&_w.checked); const _g=document.querySelector('.adm-grid'); r.grid=!!(_g&&_g.checked);
   document.querySelectorAll('.adm-fh').forEach(c=>{ r.fahui[c.dataset.it]=c.checked; });
   document.querySelectorAll('.adm-cat').forEach(c=>{ r.cats[c.dataset.c]=c.checked; });
   document.querySelectorAll('.adm-opt').forEach(c=>{ (r.opts[c.dataset.k]=r.opts[c.dataset.k]||{})[c.dataset.v]=c.checked; });
@@ -2760,13 +2764,14 @@ function saveAdminPanel(){
   const r=admReadPanel(), old=OPENCFG||{};
   const cfg=JSON.parse(JSON.stringify(old)); cfg.per=cfg.per||{};
   if(!ADM_WHO){
-    cfg.fahui=r.fahui; TOGGLE_CATS.forEach(c=>{ cfg[c]=r.cats[c]; }); cfg.opts=r.opts; cfg.wishEdit=r.wishEdit;
+    cfg.fahui=r.fahui; TOGGLE_CATS.forEach(c=>{ cfg[c]=r.cats[c]; }); cfg.opts=r.opts; cfg.wishEdit=r.wishEdit; cfg.grid=r.grid;
   }else{
     const base=admBaseCfg(), p={};
     const isOn=(v)=>v!==false;
     Object.keys(r.fahui).forEach(it=>{ if(isOn(base.fahui[it])!==r.fahui[it]) (p.fahui=p.fahui||{})[it]=r.fahui[it]; });
     Object.keys(r.cats).forEach(c=>{ if(isOn(base[c])!==r.cats[c]) (p.cats=p.cats||{})[c]=r.cats[c]; });
     if(!!base.wishEdit!==r.wishEdit) p.wishEdit=r.wishEdit;
+    if(!!base.grid!==r.grid) p.grid=r.grid;
     Object.keys(r.opts).forEach(k=>Object.keys(r.opts[k]).forEach(v=>{ const b=base.opts[k]&&base.opts[k][v]; if(isOn(b)!==r.opts[k][v]) ((p.opts=p.opts||{})[k]=p.opts[k]||{})[v]=r.opts[k][v]; }));
     if(Object.keys(p).length) cfg.per[ADM_WHO]=p; else delete cfg.per[ADM_WHO];
   }
@@ -3111,4 +3116,5 @@ function admAdminDel(n){ apiPost('adminDelete',{name:n},function(d){ if(d&&d.ok)
 })();
 </script>
 <script src="fd-tools.js?v=6"></script>
+<script src="fd-grid.js?v=1"></script>
 </body></html>
