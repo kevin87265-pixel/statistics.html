@@ -32,6 +32,8 @@
       '#fdg{position:fixed;inset:0;z-index:9000;background:#faf7ef;display:flex;flex-direction:column;color:#3a3226}',
       '#fdg .hd{padding:12px 16px 10px;border-bottom:1px solid #e6dcc4;background:#fffdf7}',
       '#fdg .hd h3{margin:0 0 4px;font-size:18px;color:#7a5a1a}',
+      '#fdg .hd .back{border:1px solid #c9b48a;background:#fff;color:#7a5a1a;border-radius:9px;padding:6px 12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:8px}',
+      '#fdg .bar button:disabled{opacity:.4;cursor:default}',
       '#fdg .hd p{margin:0;font-size:13px;color:#8a7a5a;line-height:1.6}',
       '#fdg .bar{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #eee3cc;background:#fffdf7}',
       '#fdg .bar button{border:1px solid #c9b48a;background:#fff;color:#7a5a1a;border-radius:9px;padding:8px 14px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}',
@@ -67,17 +69,71 @@
     (DATA[cat]||[]).forEach(function(e){ var v=rowFromRec(e); G.rows.push({id:String(e['編號']||''),orig:e,v:v,o:v.slice(),shu:(''+(e['疏文狀態']||'')).indexOf('已出')>=0}); });
     for(var i=0;i<20;i++){ var b=blank(); G.rows.push({id:null,v:b,o:b.slice()}); }
     var m=document.createElement('div'); m.id='fdg';
-    m.innerHTML='<div class="hd"><h3>📊 試算表模式・'+H(cat)+'・'+H(MONTH)+'</h3><p>欄位跟以前的試算表一樣。從舊試算表選好一整塊<b>複製</b>，點對應的格子（例如 B 欄第一格）<b>貼上</b>就會整塊填進來。上面灰色是本月已有的資料，可以直接改；改過的格子會變黃色。<b>按「儲存」才會存進資料庫。</b></p></div>'+
-      '<div class="bar"><button class="go" id="fdgSave">💾 儲存</button><button id="fdgMore">＋再加 20 列</button><button id="fdgClose">關閉</button><span class="msg" id="fdgMsg"></span></div>'+
+    m.innerHTML='<div class="hd"><button class="back" id="fdgBack">← 返回填單</button><h3>📊 試算表模式・'+H(cat)+'・'+H(MONTH)+'</h3><p>在舊試算表選好一整塊<b>複製</b>，回來按<b>「📋 整塊貼上」</b>就會自動填到下面的空白列（也可以點格子直接貼）。貼錯了按<b>「↩ 復原」</b>。上面灰色是本月已有的，可以直接改；改過的會變黃色。<b>按「💾 儲存」才會存進資料庫。</b></p></div>'+
+      '<div class="bar"><button class="go" id="fdgPasteBtn">📋 整塊貼上</button><button id="fdgUndo" disabled>↩ 復原</button><button class="go" id="fdgSave">💾 儲存</button><button id="fdgMore">＋再加 20 列</button><span class="msg" id="fdgMsg"></span></div>'+
       '<div class="fdg-wrap" id="fdgWrap"></div>';
     document.body.appendChild(m);
-    document.getElementById('fdgClose').onclick=close;
+    document.getElementById('fdgBack').onclick=close;
+    document.getElementById('fdgUndo').onclick=undo;
+    document.getElementById('fdgPasteBtn').onclick=pasteBtn;
+    G.undo=[]; G.closing=false;
+    try{ history.pushState({fdg:1},''); }catch(e){}
     document.getElementById('fdgMore').onclick=function(){ for(var i=0;i<20;i++){ var b=blank(); G.rows.push({id:null,v:b,o:b.slice()}); } render(); };
     document.getElementById('fdgSave').onclick=save;
     render();
   };
   function dirty(){ return G.rows.some(function(r){ return r.v.some(function(x,i){ return x!==r.o[i]; }); }); }
-  function close(){ if(dirty()&&!confirm('還有沒儲存的內容，確定要關閉嗎？')) return; var m=document.getElementById('fdg'); if(m) m.remove(); }
+  function removeOverlay(){ var m=document.getElementById('fdg'); if(m) m.remove(); var pb=document.getElementById('fdgPb'); if(pb) pb.remove(); }
+  /* 返回：按畫面上的「← 返回填單」或手機的返回鍵都會回到填單頁 */
+  function close(){ if(dirty()&&!confirm('還有沒儲存的內容，確定要返回嗎？（沒存的會不見）')) return; G.closing=true; try{ if(history.state&&history.state.fdg){ history.back(); return; } }catch(e){} removeOverlay(); }
+  window.addEventListener('popstate',function(){
+    if(!document.getElementById('fdg')) return;
+    if(G.closing||!dirty()||confirm('還有沒儲存的內容，確定要返回嗎？（沒存的會不見）')){ removeOverlay(); G.closing=false; return; }
+    try{ history.pushState({fdg:1},''); }catch(e){}
+  });
+  /* 復原：貼上或修改前先記一份 */
+  function snap(){ G.undo.push(G.rows.map(function(r){ return {id:r.id,orig:r.orig,shu:r.shu,o:r.o,v:r.v.slice()}; })); if(G.undo.length>30) G.undo.shift(); var u=document.getElementById('fdgUndo'); if(u) u.disabled=false; }
+  function undo(){ if(!G.undo.length) return; G.rows=G.undo.pop(); render(); var u=document.getElementById('fdgUndo'); if(u) u.disabled=!G.undo.length; var msg=document.getElementById('fdgMsg'); if(msg) msg.textContent='已復原上一步'; }
+  /* 整塊貼上：自動放到第一個空白列，不用點格子 */
+  function firstEmpty(){ for(var i=0;i<G.rows.length;i++){ var r=G.rows[i]; if(!r.id&&!r.v.some(function(x,ci){ return x&&!G.cols[ci].fix; })) return i; } var b=blank(); G.rows.push({id:null,v:b,o:b.slice()}); return G.rows.length-1; }
+  function pasteBlock(t){
+    var lines=t.replace(/\r/g,'').replace(/\n+$/,'').split('\n').filter(function(x){return x.trim();}).map(function(x){ return x.split('\t'); });
+    if(!lines.length) return false;
+    var w=0; lines.forEach(function(a){ w=Math.max(w,a.length); });
+    var numFirst=lines.every(function(a){ return /^\d*$/.test((a[0]||'').trim()); })&&lines.some(function(a){ return (a[0]||'').trim(); });
+    var c0=(w>=G.cols.length||numFirst)?0:1;
+    fill(firstEmpty(),c0,lines); return true;
+  }
+  function fill(r0,c0,lines){
+    snap();
+    var need=r0+lines.length-G.rows.length; for(var i=0;i<need+3;i++){ var b=blank(); G.rows.push({id:null,v:b,o:b.slice()}); }
+    lines.forEach(function(a,li){ var row=G.rows[r0+li];
+      a.forEach(function(val,ai){ var c=c0+ai; if(c>=G.cols.length) return; if(G.cols[c].ro) return; row.v[c]=String(val).trim(); }); });
+    render();
+    var msg=document.getElementById('fdgMsg'); if(msg) msg.textContent='已貼上 '+lines.length+' 列（黃色），確認後按「💾 儲存」；貼錯按「↩ 復原」';
+    var el=document.querySelector('#fdg tr[data-r="'+r0+'"]'); if(el) el.scrollIntoView({block:'center'});
+  }
+  function pasteBtn(){
+    var done=false;
+    try{ if(navigator.clipboard&&navigator.clipboard.readText){ navigator.clipboard.readText().then(function(t){ if(t&&(t.indexOf('\t')>=0||t.indexOf('\n')>=0)){ done=true; pasteBlock(t); } else pasteBox(); }).catch(pasteBox); return; } }catch(e){}
+    pasteBox();
+  }
+  /* 讀不到剪貼簿（手機常見）→ 開一個框讓他長按貼上 */
+  function pasteBox(){
+    if(document.getElementById('fdgPb')) return;
+    var d=document.createElement('div'); d.id='fdgPb';
+    d.style.cssText='position:fixed;inset:0;z-index:9100;background:rgba(40,30,10,.45);display:flex;align-items:flex-start;justify-content:center;padding:60px 16px 16px';
+    d.innerHTML='<div style="background:#fffdf7;border-radius:14px;padding:16px;width:100%;max-width:560px;box-shadow:0 8px 30px rgba(0,0,0,.2)">'+
+      '<div style="font-size:17px;font-weight:800;color:#7a5a1a;margin-bottom:4px">📋 整塊貼上</div>'+
+      '<div style="font-size:13px;color:#8a7a5a;margin-bottom:10px">在下面框框<b>長按 → 貼上</b>（電腦按 Ctrl+V），再按「放進表格」。</div>'+
+      '<textarea id="fdgPbT" style="width:100%;height:160px;border:1px solid #d8cca8;border-radius:9px;padding:8px;font-size:14px;font-family:inherit;box-sizing:border-box" placeholder="貼在這裡"></textarea>'+
+      '<div style="display:flex;gap:8px;margin-top:10px"><button id="fdgPbGo" style="flex:1;background:#9c7e3a;color:#fff;border:0;border-radius:9px;padding:11px;font-size:15px;font-weight:700;font-family:inherit">放進表格</button>'+
+      '<button id="fdgPbX" style="background:#f0ece0;color:#5a4a2a;border:0;border-radius:9px;padding:11px 18px;font-size:15px;font-family:inherit">取消</button></div></div>';
+    document.body.appendChild(d);
+    var ta=document.getElementById('fdgPbT'); setTimeout(function(){ ta.focus(); },50);
+    document.getElementById('fdgPbX').onclick=function(){ d.remove(); };
+    document.getElementById('fdgPbGo').onclick=function(){ var t=ta.value; if(!t.trim()){ ta.focus(); return; } d.remove(); pasteBlock(t); };
+  }
 
   function render(){
     var w=document.getElementById('fdgWrap'); if(!w) return;
@@ -99,7 +155,8 @@
     h+='</tbody></table>';
     w.innerHTML=h;
     w.querySelectorAll('input').forEach(function(inp){
-      inp.addEventListener('input',function(){ var r=+inp.dataset.r,c=+inp.dataset.c; G.rows[r].v[c]=inp.value; inp.parentNode.classList.toggle('chg',inp.value!==G.rows[r].o[c]); });
+      inp.addEventListener('focus',function(){ inp._snapped=false; });
+      inp.addEventListener('input',function(){ var r=+inp.dataset.r,c=+inp.dataset.c; if(!inp._snapped){ inp._snapped=true; snap(); } G.rows[r].v[c]=inp.value; inp.parentNode.classList.toggle('chg',inp.value!==G.rows[r].o[c]); });
       inp.addEventListener('paste',onPaste);
       inp.addEventListener('keydown',onKey);
     });
@@ -108,6 +165,7 @@
   function focusCell(r,c){ var el=document.querySelector('#fdg input[data-r="'+r+'"][data-c="'+c+'"]'); if(el){ el.focus(); el.select&&el.select(); } }
   function onKey(ev){
     var r=+this.dataset.r,c=+this.dataset.c;
+    if((ev.ctrlKey||ev.metaKey)&&(ev.key==='z'||ev.key==='Z')){ ev.preventDefault(); undo(); return; }
     if(ev.key==='Enter'||ev.key==='ArrowDown'){ ev.preventDefault(); focusCell(r+1,c); }
     else if(ev.key==='ArrowUp'){ ev.preventDefault(); focusCell(r-1,c); }
   }
@@ -119,11 +177,7 @@
     var r0=+this.dataset.r, c0=+this.dataset.c;
     /* 連序號一起複製、卻點在 B 欄 → 自動往左對齊到 A 欄 */
     if(c0===1&&lines.length&&lines.every(function(a){ return /^\d*$/.test((a[0]||'').trim()); })&&lines.some(function(a){return (a[0]||'').trim();})&&lines[0].length>=G.cols.length-1) c0=0;
-    var need=r0+lines.length-G.rows.length; for(var i=0;i<need+3;i++){ var b=blank(); G.rows.push({id:null,v:b,o:b.slice()}); }
-    lines.forEach(function(a,li){ var row=G.rows[r0+li];
-      a.forEach(function(val,ai){ var c=c0+ai; if(c>=G.cols.length) return; if(G.cols[c].ro) return; row.v[c]=String(val).trim(); }); });
-    render();
-    var msg=document.getElementById('fdgMsg'); if(msg) msg.textContent='已貼上 '+lines.length+' 列，確認後按「💾 儲存」';
+    fill(r0,c0,lines);
   }
 
   function rocY(y){ y=String(y).trim(); if(!/^\d+$/.test(y)) return y; var n=parseInt(y,10); if(n>=1911) n-=1911; return String(n); }
@@ -180,7 +234,7 @@
       var last=rs[rs.length-1]; if(last&&last.data) DATA=last.data;
       toast('已儲存：新增 '+adds.length+' 筆、修改 '+upds.length+' 筆');
       try{ loadList(); }catch(e){}
-      var m=document.getElementById('fdg'); if(m) m.remove();
+      G.rows.forEach(function(r){ r.o=r.v.slice(); }); G.closing=true; try{ if(history.state&&history.state.fdg){ history.back(); } else removeOverlay(); }catch(e){ removeOverlay(); }
     }).catch(function(){ btn.disabled=false; btn.textContent='💾 再存一次'; if(msg) msg.innerHTML='<b style="color:#b3453a">連線失敗，請再按一次（不會重複新增）</b>'; });
   }
 
