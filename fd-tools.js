@@ -244,7 +244,7 @@
     recs=recs.filter(function(o){ return o['姓名']||o['生日年']||o['居住地址']; });   /* 說明文字那段不要列出來 */
     recs.forEach(function(o){
       var base={}; Object.keys(o).forEach(function(k){ if(k.indexOf('__')!==0) base[k]=o[k]; });
-      if(!base['收單人']) base['收單人']=TEACHER;
+      /* 收單人留空，跟一般填單一樣（2026-12-12） */
       if(cat==='法會'){
         var its=o.__items&&o.__items.length?o.__items:(defIt?[defIt]:[]);
         if(!its.length) PASTE.push({o:Object.assign({},base,{項目:'',份數:base['份數']||'1'}),on:false,warn:'沒有寫項目'});
