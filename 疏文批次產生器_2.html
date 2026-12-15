@@ -545,6 +545,7 @@ footer {
 
   /* ---------- 登入小視窗（同時只會有一個） ---------- */
   var pending=null;
+  window.__shuAskLogin=function(m){ return askLogin(m); };
   function askLogin(msg){
     if(pending) return pending;
     pending = new Promise(function(resolve){
@@ -588,7 +589,7 @@ footer {
         go.disabled=true; go.textContent='登入中…'; er.style.display='none';
         RF(base()+'?action=login&name='+encodeURIComponent(name)+'&pw='+encodeURIComponent(p))
           .then(function(r){return r.json()}).then(function(d){
-            if(d&&d.ok&&d.token){ setTok(d.token); try{localStorage.setItem('__authLastWho',name)}catch(e){} close(true); }
+            if(d&&d.ok&&d.token){ setTok(d.token); try{localStorage.setItem('__authLastWho',name)}catch(e){} close(true); try{ setTimeout(function(){ if(typeof tplCloudSync==='function') tplCloudSync(false); },200); }catch(e){} }
             else fail('密碼不正確，請重新輸入');
           }).catch(function(){ fail('連不到系統，請稍後再試'); });
       };
@@ -1317,7 +1318,8 @@ async function tplCloudSync(silent){
     const st=(await loadSetting('tplStamp'))||{}; const cloud={}; (L.list||[]).forEach(x=>cloud[x.name]=x);
     const need=Object.keys(cloud).filter(n=>!loadedTemplates[n]||!st[n]||cloud[n].at>st[n]);
     let got=0, up=0;
-    for(let i=0;i<need.length;i+=5){ const G=await FD_RPC('fd_tpl_get',{p_token:tk,p_names:need.slice(i,i+5)});
+    for(let i=0;i<need.length;i+=1){ if(need.length>1) showToast('正在從雲端下載範本… '+(i+1)+' / '+need.length);
+      const G=await FD_RPC('fd_tpl_get',{p_token:tk,p_names:need.slice(i,i+1)});
       for(const x of ((G&&G.list)||[])){ const buf=b642ab(x.data); loadedTemplates[x.name]={buffer:buf,size:x.size||buf.byteLength}; try{ await saveTemplateToDB(x.name,buf,x.size||buf.byteLength); }catch(e){} st[x.name]=x.at; got++; } }
     await saveSetting('tplStamp',st);
     for(const n of Object.keys(loadedTemplates)){ if(!cloud[n]){ if(await tplPush(n)) up++; } }   // 這台電腦有、雲端還沒有：自動放上去
@@ -3379,7 +3381,13 @@ window.addEventListener('load', async () => {
   try { initPuduMode(); } catch(e) {}
   const saved = await loadTemplatesFromDB();
   for (const t of saved) loadedTemplates[t.name] = { buffer: t.buffer, size: t.size };
-  setTimeout(()=>tplCloudSync(false), 800);
+  setTimeout(()=>{
+    let tk=''; try{ tk=sessionStorage.getItem('sec_tok')||''; }catch(e){}
+    const miss=(typeof REQUIRED_TEMPLATES!=='undefined'?REQUIRED_TEMPLATES:[]).filter(n=>!loadedTemplates[n]);
+    if(!tk && miss.length && window.__shuAskLogin){
+      window.__shuAskLogin('這台電腦還沒有範本，登入後會自動從雲端下載（不用重新上傳）').then(ok=>{ if(ok) tplCloudSync(false); });
+    } else tplCloudSync(false);
+  }, 800);
   
   const savedFixed = await loadSetting('fixedSettings');
   if (savedFixed) {

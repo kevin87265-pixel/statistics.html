@@ -213,6 +213,7 @@
     }
     if(!o['姓名']) return {bad:'沒有姓名'};
     if(cat==='法會'&&ITEMS_ALL.indexOf(o['項目'])<0) return {bad:o['項目']?'項目「'+o['項目']+'」不認得':'沒有項目'};
+    if(cat==='法會'){ try{ if(typeof itemOpen==='function'&&!itemOpen(o['項目'])) return {bad:'「'+o['項目']+'」目前沒有開放，請換項目'}; }catch(e){} }
     if(cat==='斗燈'&&DOU_T.indexOf(o['加購類型'])<0) return {bad:'加購類型要填：'+DOU_T.join('／')};
     if(cat==='斗燈'&&DOU_K.indexOf(o['斗種'])<0) return {bad:'斗種要填：'+DOU_K.join('／')};
     var w=[];

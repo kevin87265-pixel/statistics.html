@@ -253,6 +253,8 @@
           try{ if(typeof wishLockedFor==='function'&&wishLockedFor(it)){ var md=wishMode(it);
             if(md==='simple'){ oo['祈願']=WISH_SIMPLE[it]; }
             else if(oo['祈願']&&!(md==='water'&&WISH_WATER.some(function(x){return x[1]===oo['祈願'];}))) wn='祈願不是公版，送出後請到「編輯」用情境按鈕重帶'; } }catch(e){}
+          var closed=false; try{ if(typeof itemOpen==='function'&&!itemOpen(it)) closed=true; }catch(e){}
+          if(closed){ PASTE.push({o:oo,on:false,closed:true,warn:'「'+it+'」目前沒有開放，請換項目（這筆不會送出）'}); return; }
           PASTE.push({o:oo,on:true,warn:wn||undefined}); });
       } else if(cat==='斗燈'){
         PASTE.push({o:Object.assign({},base,{斗種:document.getElementById('fdtDou').value,加購類型:document.getElementById('fdtDouT').value,份數:base['份數']||'1'}),on:true});
@@ -280,7 +282,7 @@
         '<div class="kv">'+H(line)+'<br>'+H(o['居住地址']||'')+(o['祈願']?'<br>祈願：'+H(o['祈願']):'')+'</div>'+(p.warn?'<div class="warn">⚠ '+H(p.warn)+'</div>':'')+'</div>'; }).join('')+
       '<div class="fdt-btns"><button class="no" onclick="fdtPasteClose()">取消</button><button class="go" id="fdtSend" onclick="fdtPasteSend()">送出 '+n+' 筆</button></div>';
   }
-  window.fdtPasteTick=function(i,on){ if(on&&!PASTE[i].o['姓名']){ toast('這筆沒有姓名，不能送出'); on=false; } PASTE[i].on=on; fdtRenderPrev(); };
+  window.fdtPasteTick=function(i,on){ if(on&&!PASTE[i].o['姓名']){ toast('這筆沒有姓名，不能送出'); on=false; } if(on&&PASTE[i].closed){ toast('這個項目目前沒有開放，不能送出'); on=false; } PASTE[i].on=on; fdtRenderPrev(); };
   window.fdtPasteSend=function(){
     var cat=CURCAT||'法會'; var rows=PASTE.filter(function(p){return p.on;}).map(function(p){return p.o;});
     if(!rows.length){ toast('沒有勾選任何一筆'); return; }

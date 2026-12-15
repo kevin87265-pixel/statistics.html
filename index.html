@@ -1657,7 +1657,7 @@ function copyRender(){
       +(dup?'<span class="dup">本月已有</span>':'')+'</div>';
     if(!fa) return '<div class="prow">'+head+'</div>';
     const it=e['項目']||'', q=parseInt(e['份數'],10)||1;
-    const opts=['<option value="">（選項目）</option>'].concat(ITEMS.map(function(x){ return '<option'+(x===it?' selected':'')+'>'+x+'</option>'; })).join('');
+    const opts=['<option value="">（選項目）</option>'].concat(ITEMS.filter(function(x){ return itemOpen(x)||x===it; }).map(function(x){ return '<option'+(x===it?' selected':'')+'>'+x+(itemOpen(x)?'':'（已關閉）')+'</option>'; })).join('');
     const wishNote=(e['祈願']&&e['祈願']!==(WISH_SIMPLE[it]||''))?'<div style="font-size:.78em;color:var(--mut);margin-top:4px;line-height:1.45">祈願：'+acEsc(e['祈願'])+'</div>':'';
     return '<div class="prow" style="display:block;padding:10px 4px">'+head
       +'<div style="display:flex;gap:6px;align-items:center;margin:8px 0 0 26px;flex-wrap:wrap">'
@@ -1692,6 +1692,9 @@ function copyGo(){
   });
   if(!rows.length){ toast('沒有勾選任何一筆'); return; }
   if(COPY.cat==='法會'&&rows.some(function(r){return !r['項目'];})){ toast('有勾選的還沒選項目'); return; }
+  /* 已關閉的項目不能帶入（2026-12-15：招貴人關了還被帶進來） */
+  if(COPY.cat==='法會'){ const cl=rows.filter(function(r){return !itemOpen(r['項目']);});
+    if(cl.length){ alert('下面這些項目目前沒有開放，請先換成別的項目再帶入：\n\n'+cl.map(function(r){return '・'+(r['姓名']||'')+'　'+r['項目'];}).join('\n')); return; } }
   if(!confirm('要把 '+rows.length+' 筆「'+COPY.cat+'」從 '+(/^M\d/.test(COPY.month)?'前幾個月':COPY.month)+' 帶進 '+MONTH+' 嗎？')) return;
   if(!addrTypoOK(rows))return;
   if(!dupCheck(COPY.cat,rows))return;
@@ -3115,6 +3118,6 @@ function admAdminDel(n){ apiPost('adminDelete',{name:n},function(d){ if(d&&d.ok)
   window.addEventListener('orientationchange', function(){ setTimeout(onVp,350); });
 })();
 </script>
-<script src="fd-tools.js?v=7"></script>
-<script src="fd-grid.js?v=4"></script>
+<script src="fd-tools.js?v=8"></script>
+<script src="fd-grid.js?v=5"></script>
 </body></html>
