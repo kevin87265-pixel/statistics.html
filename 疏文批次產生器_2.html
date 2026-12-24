@@ -546,7 +546,26 @@ footer {
   /* ---------- 登入小視窗（同時只會有一個） ---------- */
   var pending=null;
   window.__shuAskLogin=function(m){ return askLogin(m); };
-  function askLogin(msg){
+  /* 2026-12-24 同一組登入：入口網站行政區／積點／學員後台用 admin 登入過，這裡直接沿用，不用再登入一次 */
+  var ssoP=null;
+  function sso(){
+    if(ssoP) return ssoP;
+    var mt=''; try{ mt=localStorage.getItem('miiragic_token')||''; }catch(e){}
+    if(!mt||typeof window.FD_RPC!=='function') return Promise.resolve(false);
+    ssoP=window.FD_RPC('fd_login_mg',{p_mg_token:mt}).then(function(d){
+      if(d&&d.ok&&d.token&&d.admin){ setTok(d.token); try{ setTimeout(function(){ if(typeof tplCloudSync==='function') tplCloudSync(false); },200); }catch(e){} return true; }
+      return false;
+    }).catch(function(){ return false; });
+    return ssoP;
+  }
+  function askLogin(msg,force){
+    if(pending) return pending;
+    if(!force&&!/沒有權限/.test(msg||'')&&!window.__shuSsoDone){
+      return sso().then(function(ok){ window.__shuSsoDone=1; return ok?true:askLoginUI(msg); });
+    }
+    return askLoginUI(msg);
+  }
+  function askLoginUI(msg){
     if(pending) return pending;
     pending = new Promise(function(resolve){
       var wrap=document.createElement('div');
@@ -625,7 +644,7 @@ footer {
     return doFetch(url,opt,0);
   };
   /* 讓使用者可以自己先登入／換人 */
-  window.__authLogin=function(){ setTok(''); return askLogin(); };
+  window.__authLogin=function(){ setTok(''); return askLogin('',true); };
 })();
 </script>
 </head>
