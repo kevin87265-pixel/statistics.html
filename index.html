@@ -307,6 +307,7 @@ header.top{border-bottom:none;padding:6px 0 4px;align-items:center;flex-wrap:now
 header.top h1{font-size:1.05em;letter-spacing:3px;color:var(--gold2);white-space:nowrap}
 header.top h1 small{display:none}
 header.top>div{flex-wrap:nowrap!important;gap:6px!important}
+@media(max-width:380px){header.top>div{flex-wrap:wrap!important}}
 .who{font-size:.72em!important;padding:5px 10px!important;border-radius:20px!important;white-space:nowrap}
 .who.hide{display:none!important}
 #logoutBtn{border-radius:20px!important;padding:5px 12px!important;font-size:.72em!important;background:#fff!important}
@@ -533,7 +534,8 @@ header.top button,header.top .portalbtn{white-space:nowrap}
     <button id="myPwBtn" onclick="openMyPw()" style="display:none;background:#fff;border:1px solid var(--line);color:var(--gold2);border-radius:20px;padding:5px 12px;cursor:pointer;font-family:inherit;font-size:.72em">🔑 改密碼</button>
     <button id="logoutBtn" onclick="logout()" style="display:none;background:transparent;border:1px solid var(--line);color:var(--mut);border-radius:7px;padding:6px 10px;cursor:pointer;font-family:inherit;font-size:.8em">登出</button>
     <button id="adminOpenBtn" onclick="openAdminPanel()" style="display:none;background:#9c7e3a;border:none;color:#fff;border-radius:7px;padding:6px 12px;cursor:pointer;font-family:inherit;font-size:.8em;margin-left:6px">⚙ 開放設定</button>
-    <a class="portalbtn" href="https://kevin87265-pixel.github.io/portal/" target="_blank" rel="noopener">🏠 入口網站</a>
+    <a class="portalbtn" href="https://kevin87265-pixel.github.io/portal/perf/">📈 業績</a>
+    <a class="portalbtn" href="https://kevin87265-pixel.github.io/portal/" target="_blank" rel="noopener">🏠 入口</a>
   </div>
 </header>
 
