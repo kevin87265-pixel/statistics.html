@@ -2507,7 +2507,21 @@ function parseSheet(sheetName, aoa) {
     if (row.buyType === '令牌加購') continue;
 
     parsedRows.push(row);
+
+    // 2026-12-30 解冤同時出遠小人：勾了開關後，解冤的每一筆多一份「遠小人」疏文（清冊、金紙也會算進遠小人）
+    if (altJieyuanOn() && row.template === '09解冤釋結文疏') {
+      const c = Object.assign({}, row, { errors: row.errors.slice(), item: '化小人', template: '19遠小人祈安植福文疏', note: '', altOf: '解冤' });
+      c.signature = makeSignature(name, '化小人', row.address, 'shu', rowUniq(row) + '|alt');
+      c.alreadyGenerated = generatedSignatures.has(c.signature);
+      parsedRows.push(c);
+    }
   }
+}
+function altJieyuanOn(){ try{ return localStorage.getItem('shu_alt_jieyuan') === '1'; }catch(e){ return false; } }
+function setAltJieyuan(on){
+  try{ localStorage.setItem('shu_alt_jieyuan', on ? '1' : '0'); }catch(e){}
+  if (on && typeof selectedGroups !== 'undefined') selectedGroups.add('親貴人/遠小人');
+  parsePreview();
 }
 
 // 點擊已產過的 row 切換「強制重產」狀態
@@ -2672,7 +2686,7 @@ function renderPreview() {
       : '';
     
     const tplTag = r.template
-      ? `<span class="item-tag${tplExists ? '' : ' unknown'}">${r.template.replace(/^\d+/, '')}</span>`
+      ? `<span class="item-tag${tplExists ? '' : ' unknown'}">${r.template.replace(/^\d+/, '')}${r.altOf ? '（解冤加出）' : ''}</span>`
       : `<span class="item-tag unknown">未對照</span>`;
     
     return `
@@ -2742,6 +2756,13 @@ function renderGroupSelector() {
     chip.onclick = () => toggleGroup(name);
     container.appendChild(chip);
   }
+  // 解冤同時出遠小人的開關
+  const jy = parsedRows.filter(r => r.template === '09解冤釋結文疏' && r.errors.length === 0).length;
+  const box = document.createElement('label');
+  box.style.cssText = 'flex-basis:100%;display:flex;align-items:flex-start;gap:8px;margin-top:6px;padding:10px 12px;border:1px dashed var(--ink-soft);border-radius:10px;cursor:pointer;font-size:14px;line-height:1.5;';
+  box.innerHTML = `<input type="checkbox" ${altJieyuanOn() ? 'checked' : ''} style="margin-top:3px;width:18px;height:18px;flex:0 0 auto;"><span><b>解冤同時出一份「遠小人」疏文</b>（解冤 ${jy} 筆）<br><span style="opacity:.75;font-size:13px;">打勾後，每一筆解冤除了原本的解冤疏文，還會多出一份遠小人疏文，祈願用遠小人的公版；遠小人的人名清冊和金紙也會把這些人算進去。這個設定只存在這台電腦。</span></span>`;
+  box.querySelector('input').onchange = (e) => setAltJieyuan(e.target.checked);
+  container.appendChild(box);
 }
 
 function toggleGroup(name) {
