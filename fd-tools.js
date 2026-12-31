@@ -262,7 +262,7 @@
       } else if(cat==='普桌'){
         PASTE.push({o:{'收單人':base['收單人'],'公司行號':base['公司行號']||'','姓名':base['姓名'],'居住地址':base['居住地址']||'','份數':base['份數']||'1','備註':base['祈願']||'','捐掉或寄回':document.getElementById('fdtPz').value},on:true});
       } else if(cat==='送窮'){
-        var sq=Object.assign({},base,{份數:base['份數']||'1'}); ['祈願','項目','公司行號','時辰','備註'].forEach(function(k){ delete sq[k]; });
+        var sq=Object.assign({},base,{份數:base['份數']||'1'}); ['祈願','項目','公司行號','備註'].forEach(function(k){ delete sq[k]; });
         PASTE.push({o:sq,on:true});
       } else {
         PASTE.push({o:Object.assign({},base,{份數:base['份數']||'1'}),on:true});

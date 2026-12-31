@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head>
-<script src="fd-shim.js?v=8"></script>
+<script src="fd-shim.js?v=9"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f6f2ea">
@@ -1792,7 +1792,7 @@ const COLS={
  '還陰債':['收單人','牒文類別','份數','陽世報恩人','報恩人居住地址','祈願','亡者生日年','亡者生日月','亡者生日日','時辰','卒于年','卒于月','卒于日','歲數','姓','公姑娘媽','名','考妣','神位地址','先祖名','筆記'],
  '祭改':['收單人','公司行號','份數','姓名','生日別','生日年','生日月','生日日','時辰','居住地址','性別','衣服','筆記'],
  '普桌':['收單人','公司行號','份數','姓名','居住地址','備註','捐掉或寄回','筆記'],
- '送窮':['收單人','份數','姓名','生日別','生日年','生日月','生日日','居住地址','筆記']
+ '送窮':['收單人','份數','姓名','生日別','生日年','生日月','生日日','時辰','居住地址','筆記']
 };
 
 /* 法會客戶欄位（項目另由多項目區處理）*/
@@ -1835,6 +1835,7 @@ const FIELDS={
    {k:'份數',type:'num',req:1,def:1},
    {k:'姓名',type:'text',req:1},
    {type:'ymd',cal:1,conv:1,y:'生日年',m:'生日月',d:'生日日',calk:'生日別',label:'生日'},
+   {k:'時辰',type:'select',opts:SHICHEN},
    {k:'居住地址',type:'text',req:1},
    {k:'筆記',type:'text',label:'筆記（自己看的，不會上疏文）'}
  ]
@@ -3133,6 +3134,6 @@ function admAdminDel(n){ apiPost('adminDelete',{name:n},function(d){ if(d&&d.ok)
   window.addEventListener('orientationchange', function(){ setTimeout(onVp,350); });
 })();
 </script>
-<script src="fd-tools.js?v=9"></script>
-<script src="fd-grid.js?v=6"></script>
+<script src="fd-tools.js?v=10"></script>
+<script src="fd-grid.js?v=7"></script>
 </body></html>

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="fd-shim.js?v=8"></script>
+<script src="fd-shim.js?v=9"></script>
 <meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>疏文批次產生器 v5・神奇身心靈學苑</title>
@@ -1341,7 +1341,7 @@ async function tplCloudSync(silent){
   try{
     const L=await FD_RPC('fd_tpl_list',{p_token:tk}); if(!L||!L.ok) return;
     const st=(await loadSetting('tplStamp'))||{}; const cloud={}; (L.list||[]).forEach(x=>cloud[x.name]=x);
-    const need=Object.keys(cloud).filter(n=>!loadedTemplates[n]||!st[n]||cloud[n].at>st[n]);
+    const need=Object.keys(cloud).filter(n=>!(typeof BUILTIN_TPLS!=='undefined'&&BUILTIN_TPLS[n])).filter(n=>!loadedTemplates[n]||!st[n]||cloud[n].at>st[n]);   // 內建範本以程式附的為準，不從雲端抓舊版
     let got=0, up=0;
     for(let i=0;i<need.length;i+=1){ if(need.length>1) showToast('正在從雲端下載範本… '+(i+1)+' / '+need.length);
       const G=await FD_RPC('fd_tpl_get',{p_token:tk,p_names:need.slice(i,i+1)});
@@ -3092,7 +3092,7 @@ async function generateOneDocxXml(row, fixedSettings) {
   if (row.template === '19遠小人祈安植福文疏') {
     common.forEach(c => { if (c[0] === '註四一' || c[0] === '註九') c[1] = ''; });
   } else if (row.template === '22送窮迎富文疏') {
-    common.forEach(c => { if (c[0] === '註九') c[1] = ''; });
+    common.forEach(c => { if (c[0] === '註九') c[1] = ''; if (c[0] === '註五三' && !String(c[1]||'').trim()) c[1] = '吉'; });   // 送窮：時辰沒填就印「吉」
   }
   
   let replacements;
@@ -3438,7 +3438,7 @@ async function generateAll() {
 
 //============== 內建範本（跟著程式一起更新，不用行政上傳） ==============
 // ver 改了就會重新抓一次，蓋掉這台電腦和雲端的舊版
-const BUILTIN_TPLS = { '22送窮迎富文疏': { url: 'templates/22-songqiong.docx', ver: 1 } };
+const BUILTIN_TPLS = { '22送窮迎富文疏': { url: 'templates/22-songqiong.docx', ver: 2 } };
 async function loadBuiltinTemplates(){
   const st = (await loadSetting('builtinTplVer')) || {};
   let changed = false;
