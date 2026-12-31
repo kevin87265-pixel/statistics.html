@@ -59,6 +59,7 @@
     (data['法會']||[]).forEach(function(r){ if(!ok(r))return; var it=(''+r['項目']).trim(),q=num(r['份數']); if(it==='天赦金')a['天赦金']+=q; else if(ITEMS.indexOf(it)>=0)a[it]+=q; });
     (data['斗燈']||[]).forEach(function(r){ var isLing=(''+r['加購類型']).trim()==='令牌加購'; if(!isLing&&!ok(r))return; a[douType(r['加購類型'])]+=num(r['份數']); });
     ['還陰債','祭改','普桌','送窮'].forEach(function(c){ (data[c]||[]).forEach(function(r){ if(!ok(r))return; a[c]+=num(r['份數']); }); });
+    if(a['送窮']){ a['還陰債']+=a['送窮']; a['化小人']+=a['送窮']; a['天赦金']+=a['送窮']; }   // 一份送窮＝還陰債＋化小人＋天赦金各一
     a['萬寶小計']=ITEMS.reduce(function(s,i){return s+num(a[i]);},0);
     return a;
   }
@@ -136,12 +137,14 @@
       var a=((agg[c.t]=agg[c.t]||{})[c.m]=(agg[c.t][c.m]||(function(){ var o={}; ITEMS.forEach(function(i){o[i]=0;}); ['天赦金','還陰債','年斗','季斗','五行年斗','五行季斗','令牌','祭改','普桌','送窮','化煞水','贈送年斗'].forEach(function(k){o[k]=0;}); return o; })()));
       var q=+c.q||0;
       if(c.c==='法會'){ if(c.k==='天赦金') a['天赦金']+=q; else if(ITEMS.indexOf(c.k)>=0) a[c.k]+=q; }
-      else if(c.c==='斗燈') a[douType(c.k)]+=q; else a[c.c]+=q;
+      else if(c.c==='斗燈') a[douType(c.k)]+=q;
+      else if(c.c==='送窮'){ a['送窮']+=q; a['還陰債']+=q; a['化小人']+=q; a['天赦金']+=q; }   // 一份送窮＝三項各一
+      else a[c.c]+=q;
     });
     return function(name,month){
       var t=(agg[name]||{})[month]; if(!t) return {amount:0,priced:true,items:[]};
       var wb=PERF_CORE.indexOf(name)>=0?1050:1260, items=[], amt=0;
-      Object.keys(t).forEach(function(k){ var n=+t[k]||0; if(!n) return; var price=ITEMS.indexOf(k)>=0?wb:(PERF_PRICE[k]!==undefined?PERF_PRICE[k]:0); items.push({k:k,n:n,a:n*price}); amt+=n*price; });
+      Object.keys(t).forEach(function(k){ var n=+t[k]||0; if(!n||k==='送窮') return; var price=ITEMS.indexOf(k)>=0?wb:(PERF_PRICE[k]!==undefined?PERF_PRICE[k]:0); items.push({k:k,n:n,a:n*price}); amt+=n*price; });
       items.sort(function(x,y){return y.a-x.a||y.n-x.n;});
       return {amount:amt,priced:true,items:items};
     };

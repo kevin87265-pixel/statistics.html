@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head>
-<script src="fd-shim.js?v=7"></script>
+<script src="fd-shim.js?v=8"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f6f2ea">
@@ -861,6 +861,8 @@ function sbxAgg(data){
   (data['法會']||[]).forEach(r=>{const it=(''+r['項目']).trim(),q=nnum(r['份數']);if(it==='天赦金')a['天赦金']+=q;else if(ITEMS.indexOf(it)>=0)a[it]+=q;});
   (data['斗燈']||[]).forEach(r=>{a[dt(r['加購類型'])]+=nnum(r['份數']);});
   ['還陰債','祭改','普桌','送窮'].forEach(c=>(data[c]||[]).forEach(r=>{a[c]+=nnum(r['份數']);}));
+  /* 2026-12-31 K 定：一份送窮＝還陰債＋化小人＋天赦金各一份，統計直接算進這三項 */
+  if(a['送窮']){ a['還陰債']+=a['送窮']; a['化小人']+=a['送窮']; a['天赦金']+=a['送窮']; }
   a['萬寶小計']=ITEMS.reduce((s,i)=>s+nnum(a[i]),0);
   return a;
 }
@@ -1877,7 +1879,7 @@ const YINHINT_TXT={
  '獸魂':{祖:'獸魂（知道名字則填名字）'},
  '辭祖':{神:'前夫祖先牌位地址',祖:'只填前夫姓氏即可，系統自動組成「○氏歷代祖先」'}
 };
-const CATDESC={'法會':'先勾選項目與份數（可多個），再填一次客戶資料。','斗燈':'選加購類型後，下方跳出對應欄位。令牌加購也要選「斗種」（令牌放哪個斗）；令牌／五行需選令牌字（天干地支）。','還陰債':'選牒文類別後，下方會跳出該類別要填的欄位（各有必填）。','祭改':'','普桌':'公司請於公司行號填名稱+負責人。','送窮':'只要填姓名、生日、地址、份數，不用寫祈願。'};
+const CATDESC={'法會':'先勾選項目與份數（可多個），再填一次客戶資料。','斗燈':'選加購類型後，下方跳出對應欄位。令牌加購也要選「斗種」（令牌放哪個斗）；令牌／五行需選令牌字（天干地支）。','還陰債':'選牒文類別後，下方會跳出該類別要填的欄位（各有必填）。','祭改':'','普桌':'公司請於公司行號填名稱+負責人。','送窮':'只要填姓名、生日、地址、份數，不用寫祈願。一份送窮會算成還陰債、化小人、天赦金各一份。'};
 
 /* 斗燈：依加購類型動態（令牌字用下拉選天干地支且必填；令牌加購也要選斗種＝放哪個斗）*/
 const GANZHI=['','甲','乙','丙','丁','戊','己','庚','辛','壬','癸','子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];

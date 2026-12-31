@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<script src="fd-shim.js?v=7"></script>
+<script src="fd-shim.js?v=8"></script>
 <meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>疏文批次產生器 v5・神奇身心靈學苑</title>
@@ -1765,18 +1765,23 @@ function collectAllRowsForSummary() {
         if (seenSig.has(sumSig)) continue;
         seenSig.add(sumSig);
         
-        if (!rowsByItem[row.item]) rowsByItem[row.item] = [];
-        rowsByItem[row.item].push({
+        // 2026-12-31 K 定：送窮不出自己的清冊，直接列進 還陰債（拔薦牒文）、化小人、天赦金 三份清冊，份數各等於送窮的份數
+        const sumTargets = row.item === '送窮' ? ['拔薦牒文','化小人','天赦金'] : [row.item];
+        for (const sumItem of sumTargets) {
+          const tSig = sumItem === row.item ? sumSig : makeSignature(row.name, sumItem, row.address, 'summary', rowUniq(row) + '|送窮');
+          if (!rowsByItem[sumItem]) rowsByItem[sumItem] = [];
+          rowsByItem[sumItem].push({
           name: row.name,
-          address: row.address,
-          parts: row.parts || '1',
-          fromFile: wb.fileName,
-          sysId: row.sysId || '',
-          cat: (row.sheet || '').split('(')[0],
-          signature: sumSig,
-          alreadyGenerated: generatedSignatures.has(sumSig),
-          forceInclude: forceRegenerate.has(sumSig),
-        });
+            address: row.address,
+            parts: row.parts || '1',
+            fromFile: wb.fileName,
+            sysId: row.sysId || '',
+            cat: (row.sheet || '').split('(')[0],
+            signature: tSig,
+            alreadyGenerated: generatedSignatures.has(tSig),
+            forceInclude: forceRegenerate.has(tSig),
+          });
+        }
       }
     }
   }
