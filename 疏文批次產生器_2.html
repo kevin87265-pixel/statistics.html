@@ -3438,7 +3438,7 @@ async function generateAll() {
 
 //============== 內建範本（跟著程式一起更新，不用行政上傳） ==============
 // ver 改了就會重新抓一次，蓋掉這台電腦和雲端的舊版
-const BUILTIN_TPLS = { '22送窮迎富文疏': { url: 'templates/22-songqiong.docx', ver: 5 } };
+const BUILTIN_TPLS = { '22送窮迎富文疏': { url: 'templates/22-songqiong.docx', ver: 6 } };
 async function loadBuiltinTemplates(){
   const st = (await loadSetting('builtinTplVer')) || {};
   let changed = false;
