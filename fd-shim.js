@@ -16,7 +16,7 @@
   var origFetch = window.fetch.bind(window);
 
   var ITEMS=['補財','補庫','補運(消災解厄)','夫妻(金姻緣)','貴人(木姻緣)','單身(水姻緣)','和合(火姻緣)','同性(土姻緣)','冤親(解冤釋結)','化小人','招貴人'];
-  var CATS=['法會','斗燈','還陰債','祭改','普桌'];
+  var CATS=['法會','斗燈','還陰債','祭改','普桌','送窮'];
   var TPL={
     '法會':{hr:12,ds:13,cells:{B:'收單人',C:'公司行號',D:'姓名',E:'生日-農曆',F:'生日-年',G:'生日-月',H:'生日-日',I:'時辰',J:'居住地址',K:'項目',L:'份數',M:'備註(若無則免填)',N:'祈願'},
       map:{收單人:'B',公司行號:'C',姓名:'D',生日別:'E',生日年:'F',生日月:'G',生日日:'H',時辰:'I',居住地址:'J',項目:'K',份數:'L',備註:'M',祈願:'N'},fixed:{E:'農'}},
@@ -27,7 +27,9 @@
     '祭改':{hr:8,ds:9,cells:{B:'下線老師',C:'公司行號',D:'姓名',E:'生日-農曆',F:'生日-年',G:'生日-月',H:'生日-日',I:'時辰',J:'居住地址',K:'項目',L:'份數',M:'性別',N:'衣服'},
       map:{收單人:'B',公司行號:'C',姓名:'D',生日別:'E',生日年:'F',生日月:'G',生日日:'H',時辰:'I',居住地址:'J',份數:'L',性別:'M',衣服:'N'},fixed:{E:'農',K:'祭改'}},
     '普桌':{hr:3,ds:4,cells:{B:'公司行號',C:'姓名',D:'居住地址',E:'份數',F:'備註(若無則免填)',G:'捐掉或寄回',H:'收單人'},
-      map:{公司行號:'B',姓名:'C',居住地址:'D',份數:'E',備註:'F',捐掉或寄回:'G',收單人:'H'},fixed:{}}
+      map:{公司行號:'B',姓名:'C',居住地址:'D',份數:'E',備註:'F',捐掉或寄回:'G',收單人:'H'},fixed:{}},
+    '送窮':{hr:3,ds:4,cells:{B:'收單人',C:'姓名',D:'生日-農曆',E:'生日-年',F:'生日-月',G:'生日-日',H:'居住地址',I:'份數'},
+      map:{收單人:'B',姓名:'C',生日別:'D',生日年:'E',生日月:'F',生日日:'G',居住地址:'H',份數:'I'},fixed:{D:'農'}}
   };
   function colN(L){var n=0;for(var i=0;i<L.length;i++)n=n*26+(L.charCodeAt(i)-64);return n;}
   function num(v){ var n=parseFloat((''+(v==null?'':v)).replace(/[,\s]/g,'')); return isNaN(n)?0:n; }
@@ -52,11 +54,11 @@
   function douType(t){ t=(''+t).trim(); if(t==='VIP贈送年斗')return'贈送年斗'; if(t==='令牌加購')return'令牌'; if(t==='五行年斗')return'五行年斗'; if(t==='五行季斗')return'五行季斗'; if(t==='季斗加購')return'季斗'; return'年斗'; }
   function isProduced(o){ return (''+(o['疏文狀態']||'')).indexOf('已出')>=0; }
   function aggTeacher(data,producedOnly){
-    var a={}; ITEMS.forEach(function(i){a[i]=0;}); ['天赦金','還陰債','年斗','季斗','五行年斗','五行季斗','令牌','祭改','普桌','化煞水','贈送年斗'].forEach(function(k){a[k]=0;});
+    var a={}; ITEMS.forEach(function(i){a[i]=0;}); ['天赦金','還陰債','年斗','季斗','五行年斗','五行季斗','令牌','祭改','普桌','送窮','化煞水','贈送年斗'].forEach(function(k){a[k]=0;});
     var ok=function(r){ return !producedOnly || isProduced(r); };
     (data['法會']||[]).forEach(function(r){ if(!ok(r))return; var it=(''+r['項目']).trim(),q=num(r['份數']); if(it==='天赦金')a['天赦金']+=q; else if(ITEMS.indexOf(it)>=0)a[it]+=q; });
     (data['斗燈']||[]).forEach(function(r){ var isLing=(''+r['加購類型']).trim()==='令牌加購'; if(!isLing&&!ok(r))return; a[douType(r['加購類型'])]+=num(r['份數']); });
-    ['還陰債','祭改','普桌'].forEach(function(c){ (data[c]||[]).forEach(function(r){ if(!ok(r))return; a[c]+=num(r['份數']); }); });
+    ['還陰債','祭改','普桌','送窮'].forEach(function(c){ (data[c]||[]).forEach(function(r){ if(!ok(r))return; a[c]+=num(r['份數']); }); });
     a['萬寶小計']=ITEMS.reduce(function(s,i){return s+num(a[i]);},0);
     return a;
   }
@@ -131,7 +133,7 @@
   function perfCalc(P){   // P = fd_perf_counts 結果 → {老師:{月份:{amount,items}}}
     var agg={};
     (P.counts||[]).forEach(function(c){
-      var a=((agg[c.t]=agg[c.t]||{})[c.m]=(agg[c.t][c.m]||(function(){ var o={}; ITEMS.forEach(function(i){o[i]=0;}); ['天赦金','還陰債','年斗','季斗','五行年斗','五行季斗','令牌','祭改','普桌','化煞水','贈送年斗'].forEach(function(k){o[k]=0;}); return o; })()));
+      var a=((agg[c.t]=agg[c.t]||{})[c.m]=(agg[c.t][c.m]||(function(){ var o={}; ITEMS.forEach(function(i){o[i]=0;}); ['天赦金','還陰債','年斗','季斗','五行年斗','五行季斗','令牌','祭改','普桌','送窮','化煞水','贈送年斗'].forEach(function(k){o[k]=0;}); return o; })()));
       var q=+c.q||0;
       if(c.c==='法會'){ if(c.k==='天赦金') a['天赦金']+=q; else if(ITEMS.indexOf(c.k)>=0) a[c.k]+=q; }
       else if(c.c==='斗燈') a[douType(c.k)]+=q; else a[c.c]+=q;

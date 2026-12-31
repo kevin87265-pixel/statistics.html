@@ -99,7 +99,8 @@
     '斗燈':['收單人','居住地址','加購類型','斗種','份數','祈願'],
     '還陰債':['收單人','報恩人居住地址','牒文類別','份數','祈願'],
     '祭改':['收單人','公司行號','居住地址','份數'],
-    '普桌':['收單人','公司行號','居住地址','份數','捐掉或寄回','備註']
+    '普桌':['收單人','公司行號','居住地址','份數','捐掉或寄回','備註'],
+    '送窮':['收單人','居住地址','份數']
   };
   function msToggle(){ if(MS){ msOff(); } else { MS=true; MS_CAT=''; MS_SEL={}; renderList(); msBar(); } }
   function msOff(){ MS=false; MS_CAT=''; MS_SEL={}; var b=document.getElementById('msBar'); if(b) b.remove(); try{renderList();}catch(e){} }
@@ -223,7 +224,7 @@
   window.fdtPasteOpen=function(){
     sty();
     var cat=CURCAT||'法會';
-    if(['法會','普桌','祭改','斗燈'].indexOf(cat)<0){ toast('「'+cat+'」請用一般填單；貼上名單支援 法會、斗燈、祭改、普桌'); return; }
+    if(['法會','普桌','祭改','斗燈','送窮'].indexOf(cat)<0){ toast('「'+cat+'」請用一般填單；貼上名單支援 法會、斗燈、祭改、普桌、送窮'); return; }
     var m=document.createElement('div'); m.className='fdt-mask'; m.id='fdtPaste';
     m.innerHTML='<div class="fdt-pan"><h3>📋 貼上名單（'+H(cat)+'）</h3><p class="sub">把客人在 LINE 傳的資料，或<b>舊試算表／Excel 直接選幾列複製</b>（不用連標題），整段貼在下面。一位客人一段（中間空一行），系統會自動拆好，你確認後再送出。</p>'+
       '<textarea id="fdtTxt" placeholder="例如：\n王小明\n農曆 70年5月3日 午時\n台中市南屯區大墩四街263號\n補財 1份、補庫 1份\n\n陳美麗 國曆1985/8/12 子時\n台北市信義區…"></textarea>'+
@@ -260,6 +261,9 @@
         PASTE.push({o:Object.assign({},base,{斗種:document.getElementById('fdtDou').value,加購類型:document.getElementById('fdtDouT').value,份數:base['份數']||'1'}),on:true});
       } else if(cat==='普桌'){
         PASTE.push({o:{'收單人':base['收單人'],'公司行號':base['公司行號']||'','姓名':base['姓名'],'居住地址':base['居住地址']||'','份數':base['份數']||'1','備註':base['祈願']||'','捐掉或寄回':document.getElementById('fdtPz').value},on:true});
+      } else if(cat==='送窮'){
+        var sq=Object.assign({},base,{份數:base['份數']||'1'}); ['祈願','項目','公司行號','時辰','備註'].forEach(function(k){ delete sq[k]; });
+        PASTE.push({o:sq,on:true});
       } else {
         PASTE.push({o:Object.assign({},base,{份數:base['份數']||'1'}),on:true});
       }

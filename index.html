@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head>
-<script src="fd-shim.js?v=6"></script>
+<script src="fd-shim.js?v=7"></script>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#f6f2ea">
@@ -856,11 +856,11 @@ function sbxSave(t,m,d){lsSet(sbxKey(t,m),JSON.stringify(d));}
 let SBX_LOCAL=false;
 function nnum(v){const n=parseFloat((''+(v==null?'':v)).replace(/[,\s]/g,''));return isNaN(n)?0:n;}
 function sbxAgg(data){
-  const a={}; ITEMS.forEach(i=>a[i]=0); ['天赦金','還陰債','年斗','季斗','五行年斗','五行季斗','令牌','祭改','普桌','化煞水','贈送年斗'].forEach(k=>a[k]=0);
+  const a={}; ITEMS.forEach(i=>a[i]=0); ['天赦金','還陰債','年斗','季斗','五行年斗','五行季斗','令牌','祭改','普桌','送窮','化煞水','贈送年斗'].forEach(k=>a[k]=0);
   const dt=t=>{t=(''+t).trim();if(t==='VIP贈送年斗')return'贈送年斗';if(t==='令牌加購')return'令牌';if(t==='五行年斗')return'五行年斗';if(t==='五行季斗')return'五行季斗';if(t==='季斗加購')return'季斗';return'年斗';};
   (data['法會']||[]).forEach(r=>{const it=(''+r['項目']).trim(),q=nnum(r['份數']);if(it==='天赦金')a['天赦金']+=q;else if(ITEMS.indexOf(it)>=0)a[it]+=q;});
   (data['斗燈']||[]).forEach(r=>{a[dt(r['加購類型'])]+=nnum(r['份數']);});
-  ['還陰債','祭改','普桌'].forEach(c=>(data[c]||[]).forEach(r=>{a[c]+=nnum(r['份數']);}));
+  ['還陰債','祭改','普桌','送窮'].forEach(c=>(data[c]||[]).forEach(r=>{a[c]+=nnum(r['份數']);}));
   a['萬寶小計']=ITEMS.reduce((s,i)=>s+nnum(a[i]),0);
   return a;
 }
@@ -1735,7 +1735,7 @@ const FAHUI_ITEMS=ITEMS.concat(['天赦金']);
 
 /* ★ 項目開放設定（全院共用，行政後台控制） ★ */
 const ADMIN_NAMES=['蕭竣方','公司內部'];        /* 這些帳號登入才看得到「開放設定」 */
-const TOGGLE_CATS=['斗燈','還陰債','祭改','普桌'];              /* 可整類開關的分類 */
+const TOGGLE_CATS=['斗燈','還陰債','祭改','普桌','送窮'];              /* 可整類開關的分類 */
 let OPENCFG=null;                                /* null＝全開；{fahui:{項目:bool}, 斗燈:bool, 還陰債:bool} */
 let ITEMLABELS={};                               /* 項目顯示名稱對應 {原始名:顯示名}，計價仍用原始名 */
 let ADMINS=[];                                   /* 後端設定的行政人員名單 */
@@ -1781,7 +1781,7 @@ function loadSysCfg(cb){ if(!API_URL){cb&&cb();return;} fetch(API_URL+'?action=s
 function fahuiOptions(selected){ return FAHUI_ITEMS.filter(o=>itemOpen(o)||o===selected).map(o=>`<option value="${o}"${o===selected?' selected':''}>${labelOf(o)}</option>`).join(''); }
 const FAHUI_NOBIRTH=['天赦金'];   /* ← 這些法會項目「免填生日」；其餘項目生日必填 */
 const SHICHEN=[{v:'吉',t:'吉（不知時辰就用吉）'},{v:'子',t:'子（23–01時）'},{v:'丑',t:'丑（01–03時）'},{v:'寅',t:'寅（03–05時）'},{v:'卯',t:'卯（05–07時）'},{v:'辰',t:'辰（07–09時）'},{v:'巳',t:'巳（09–11時）'},{v:'午',t:'午（11–13時）'},{v:'未',t:'未（13–15時）'},{v:'申',t:'申（15–17時）'},{v:'酉',t:'酉（17–19時）'},{v:'戌',t:'戌（19–21時）'},{v:'亥',t:'亥（21–23時）'}];
-const CATS_ORDER=['法會','斗燈','還陰債','祭改','普桌'];
+const CATS_ORDER=['法會','斗燈','還陰債','祭改','普桌','送窮'];
 
 /* 後端欄位（與 Code.gs 一致；collect 依此逐欄收集）*/
 const COLS={
@@ -1789,7 +1789,8 @@ const COLS={
  '斗燈':['收單人','加購類型','斗種','份數','姓名','生日年','生日月','生日日','時辰','居住地址','令牌字或祈願','祈願','筆記'],
  '還陰債':['收單人','牒文類別','份數','陽世報恩人','報恩人居住地址','祈願','亡者生日年','亡者生日月','亡者生日日','時辰','卒于年','卒于月','卒于日','歲數','姓','公姑娘媽','名','考妣','神位地址','先祖名','筆記'],
  '祭改':['收單人','公司行號','份數','姓名','生日別','生日年','生日月','生日日','時辰','居住地址','性別','衣服','筆記'],
- '普桌':['收單人','公司行號','份數','姓名','居住地址','備註','捐掉或寄回','筆記']
+ '普桌':['收單人','公司行號','份數','姓名','居住地址','備註','捐掉或寄回','筆記'],
+ '送窮':['收單人','份數','姓名','生日別','生日年','生日月','生日日','居住地址','筆記']
 };
 
 /* 法會客戶欄位（項目另由多項目區處理）*/
@@ -1825,6 +1826,14 @@ const FIELDS={
    {k:'捐掉或寄回',type:'select',opts:['','捐掉','寄回'],req:1},
    {k:'公司行號',type:'text',label:'公司行號(公司填名稱+負責人)'},
    {k:'備註',type:'text',label:'備註(想上疏文的家人姓名)'},
+   {k:'筆記',type:'text',label:'筆記（自己看的，不會上疏文）'}
+ ],
+ '送窮':[
+   {sh:1,k:'收單人',label:'收單人/下線老師',type:'select',from:'shoudan'},
+   {k:'份數',type:'num',req:1,def:1},
+   {k:'姓名',type:'text',req:1},
+   {type:'ymd',cal:1,conv:1,y:'生日年',m:'生日月',d:'生日日',calk:'生日別',label:'生日'},
+   {k:'居住地址',type:'text',req:1},
    {k:'筆記',type:'text',label:'筆記（自己看的，不會上疏文）'}
  ]
 };
@@ -1868,7 +1877,7 @@ const YINHINT_TXT={
  '獸魂':{祖:'獸魂（知道名字則填名字）'},
  '辭祖':{神:'前夫祖先牌位地址',祖:'只填前夫姓氏即可，系統自動組成「○氏歷代祖先」'}
 };
-const CATDESC={'法會':'先勾選項目與份數（可多個），再填一次客戶資料。','斗燈':'選加購類型後，下方跳出對應欄位。令牌加購也要選「斗種」（令牌放哪個斗）；令牌／五行需選令牌字（天干地支）。','還陰債':'選牒文類別後，下方會跳出該類別要填的欄位（各有必填）。','祭改':'','普桌':'公司請於公司行號填名稱+負責人。'};
+const CATDESC={'法會':'先勾選項目與份數（可多個），再填一次客戶資料。','斗燈':'選加購類型後，下方跳出對應欄位。令牌加購也要選「斗種」（令牌放哪個斗）；令牌／五行需選令牌字（天干地支）。','還陰債':'選牒文類別後，下方會跳出該類別要填的欄位（各有必填）。','祭改':'','普桌':'公司請於公司行號填名稱+負責人。','送窮':'只要填姓名、生日、地址、份數，不用寫祈願。'};
 
 /* 斗燈：依加購類型動態（令牌字用下拉選天干地支且必填；令牌加購也要選斗種＝放哪個斗）*/
 const GANZHI=['','甲','乙','丙','丁','戊','己','庚','辛','壬','癸','子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
@@ -1971,7 +1980,7 @@ function s2lMinguo(my,mm,dd){
 }
 /* 收集時：若選國曆則換算成農曆存入 */
 function applyLunar(cat,o){
-  if(['法會','祭改','斗燈'].indexOf(cat)<0)return;
+  if(['法會','祭改','斗燈','送窮'].indexOf(cat)<0)return;
   if(val('生日別')==='國'){
     const r=s2lMinguo(o['生日年'],o['生日月'],o['生日日']);
     if(r){o['生日年']=r.y;o['生日月']=r.m;o['生日日']=r.d;}
@@ -2467,6 +2476,7 @@ function requiredOf(cat,o){
   if(cat==='斗燈'){let r=['加購類型','份數','姓名','居住地址'];const cf=DOUCONF[o['加購類型']];if(cf)r=r.concat(cf.req);return r;}
   if(cat==='祭改')return ['份數','姓名','居住地址','性別'];
   if(cat==='普桌')return ['份數','姓名','居住地址','捐掉或寄回'];
+  if(cat==='送窮')return ['份數','姓名','生日年','生日月','生日日','居住地址'];
   if(cat==='法會'){ // 編輯單筆
     let r=['項目','份數','姓名','居住地址'];
     if(FAHUI_NOBIRTH.indexOf(o['項目'])<0)r=r.concat(['生日年','生日月','生日日']);
@@ -2646,6 +2656,7 @@ function entryLabel0(cat,e){
   if(cat==='還陰債')return [e.陽世報恩人||'(未填)', `${e.牒文類別||''} ×${e.份數||0}`];
   if(cat==='祭改')return [e.姓名||'(未填)', `祭改 ×${e.份數||0} ${e.性別||''}`];
   if(cat==='普桌')return [e.姓名||'(未填)', `普桌 ×${e.份數||0} ${e.捐掉或寄回||''}`];
+  if(cat==='送窮')return [e.姓名||'(未填)', `送窮 ×${e.份數||0}`];
   return [e.姓名||'',''];
 }
 function listQuery(){ const e=document.getElementById('listQ'); return e?(e.value||'').trim():''; }
@@ -2676,7 +2687,7 @@ function renderTotals(){
   if(!Object.keys(t).length){ta.innerHTML='';return;}
   const itline=ITEMS.map(i=>`${i.replace(/\(.*\)/,'')} ${t[i]||0}`).join('　');
   ta.innerHTML=`<div class="totbar">本月彙總（寫進統計總表）<br>
-  萬寶小計 <b>${t['萬寶小計']||0}</b>　天赦 <b>${t['天赦金']||0}</b>　還陰債 <b>${t['還陰債']||0}</b>　年斗 <b>${t['年斗']||0}</b>　季斗 <b>${t['季斗']||0}</b>　令牌 <b>${t['令牌']||0}</b>　祭改 <b>${t['祭改']||0}</b>　普桌 <b>${t['普桌']||0}</b>
+  萬寶小計 <b>${t['萬寶小計']||0}</b>　天赦 <b>${t['天赦金']||0}</b>　還陰債 <b>${t['還陰債']||0}</b>　年斗 <b>${t['年斗']||0}</b>　季斗 <b>${t['季斗']||0}</b>　令牌 <b>${t['令牌']||0}</b>　祭改 <b>${t['祭改']||0}</b>　普桌 <b>${t['普桌']||0}</b>　送窮 <b>${t['送窮']||0}</b>
   <div class="items">萬寶金11項：${itline}</div></div>`;
 }
 let tt;function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),2300);}
@@ -3120,6 +3131,6 @@ function admAdminDel(n){ apiPost('adminDelete',{name:n},function(d){ if(d&&d.ok)
   window.addEventListener('orientationchange', function(){ setTimeout(onVp,350); });
 })();
 </script>
-<script src="fd-tools.js?v=8"></script>
-<script src="fd-grid.js?v=5"></script>
+<script src="fd-tools.js?v=9"></script>
+<script src="fd-grid.js?v=6"></script>
 </body></html>
