@@ -3082,6 +3082,10 @@ async function generateOneDocxXml(row, fixedSettings) {
     ['註八', fixedSettings.ritual_year],
     ['註九', name],   // 具求人 = 信徒本人(報名者),不是對方姓名
   ];
+  // 2026-12-31 行政：遠小人、送窮的「代呈人信士（女）：」後面留空白，不印名字
+  if (row.template === '19遠小人祈安植福文疏' || row.template === '22送窮迎富文疏') {
+    common.forEach(c => { if (c[0] === '註九') c[1] = ''; });
+  }
   
   let replacements;
   
