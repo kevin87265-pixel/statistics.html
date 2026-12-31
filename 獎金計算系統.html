@@ -397,6 +397,13 @@ function wanbaoNet(n){return Math.max(0, wanbaoSub(n)-((CFG.baonianG||{})[n]||0)
 // ---- 解析 ----
 function toNum(v){if(v==null)return null;let s=(''+v).trim().replace(/[０-９]/g,d=>'０１２３４５６７８９'.indexOf(d)).replace(/,/g,'');const f=parseFloat(s);return isNaN(f)?null:f}
 function teacherFromFile(f){for(const k in CFG.fileKeyMap)if(f.includes(k))return CFG.fileKeyMap[k];return null}
+function parseSongqiong(rows){   // 送窮分頁：找到有「姓名」「份數」的表頭列，往下把有姓名的列的份數加總
+  let hr=-1,cn=-1,cq=-1;
+  for(let r=0;r<Math.min(rows.length,12);r++){const row=rows[r]||[];let n=-1,q=-1;for(let c=0;c<row.length;c++){const v=(''+(row[c]==null?'':row[c])).trim();if(v==='姓名')n=c;if(v==='份數')q=c;}if(n>=0&&q>=0){hr=r;cn=n;cq=q;break;}}
+  if(hr<0)return 0;
+  let sum=0;for(let r=hr+1;r<rows.length;r++){const row=rows[r]||[];if(!(''+(row[cn]==null?'':row[cn])).trim())continue;sum+=toNum(row[cq])||0;}
+  return sum;
+}
 function parseFahui(rows){
   let rt=-1,ct=-1;
   for(let r=0;r<Math.min(rows.length,26);r++){const row=rows[r]||[];for(let c=0;c<row.length;c++){if((''+row[c]).trim()==='總份數'){rt=r;ct=c;}}}
@@ -475,6 +482,10 @@ function parseOne(name,data,list){
     const sy=wb.SheetNames.find(s=>s.trim()==='還陰債('+MONTH+')');
     if(t&&sy){const yr=XLSX.utils.sheet_to_json(wb.Sheets[sy],{header:1,raw:true});const yc=parseYinzhai(yr);
       if(yc){const d=PARSED[t]||(PARSED[t]={items:zeroItems(),tianshe:0,hasNet:true});d.yinzhai=(d.yinzhai||0)+yc;info+=` ｜還陰債${yc}`;}}
+    // 送窮明細計數（2026-12-31 K 定）：一份送窮＝還陰債、化小人、天赦金各一份
+    const sq=wb.SheetNames.find(s=>s.trim()==='送窮('+MONTH+')');
+    if(t&&sq){const qr=XLSX.utils.sheet_to_json(wb.Sheets[sq],{header:1,raw:true});const qc=parseSongqiong(qr);
+      if(qc){const d=PARSED[t]||(PARSED[t]={items:zeroItems(),tianshe:0,hasNet:true});d.yinzhai=(d.yinzhai||0)+qc;d.tianshe+=qc;if('化小人' in d.items)d.items['化小人']+=qc;info+=` ｜送窮${qc}（已算進還陰債／化小人／天赦）`;}}
     const cls=t&&sn?'ok':'warn';const chip=document.createElement('div');chip.className='chip '+cls;
     chip.innerHTML=(t?'✔ '+t:'? '+name)+(info?` <span style="color:var(--mut)">${info}</span>`:'');list.appendChild(chip);
   }catch(e){const chip=document.createElement('div');chip.className='chip warn';chip.textContent='✖ '+name;list.appendChild(chip);}
