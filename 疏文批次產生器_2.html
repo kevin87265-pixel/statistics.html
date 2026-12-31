@@ -988,6 +988,8 @@ const ITEM_MAPPING = {
   '祭改': '21祭送煞星文疏',
   // 普桌
   '普桌': '20祈安普度牒文',
+  // 送窮（2026-12-31 新增）
+  '送窮': '22送窮迎富文疏',
 };
 
 // === 預設祈願文字(當客人的備註欄是空白時,依項目自動填入) ===
@@ -1034,6 +1036,10 @@ const ITEM_GROUPS = {
   },
   '普桌': {
     templates: ['20祈安普度牒文'],
+    defaultChecked: false,
+  },
+  '送窮': {
+    templates: ['22送窮迎富文疏'],
     defaultChecked: false,
   },
   '狐仙': {
@@ -1679,6 +1685,7 @@ const COVER_TITLE_MAP = {
   '祭改': '祭改人名清冊',
   '拔薦牒文': '拔薦牒文人名清冊',
   '普桌': '普桌人名清冊',
+  '送窮': '送窮迎富人名清冊',
 };
 
 // 份數欄「金名稱」對照 — 例如補財項目顯示「萬寶金X份 / 補財金X份」
@@ -2446,6 +2453,7 @@ function parseSheet(sheetName, aoa) {
     
     // 普桌分頁沒有「項目」欄（會誤抓到份數），直接指定為普桌
     if (/^普桌/.test(sheetName)) item = '普桌';
+    if (/^送窮/.test(sheetName)) item = '送窮';   // 送窮分頁也沒有「項目」欄
     
     // 全空白列（只有編號）跳過
     if (!name && !item) continue;
@@ -3416,11 +3424,35 @@ async function generateAll() {
   }
 }
 
+//============== 內建範本（跟著程式一起更新，不用行政上傳） ==============
+// ver 改了就會重新抓一次，蓋掉這台電腦和雲端的舊版
+const BUILTIN_TPLS = { '22送窮迎富文疏': { url: 'templates/22-songqiong.docx', ver: 1 } };
+async function loadBuiltinTemplates(){
+  const st = (await loadSetting('builtinTplVer')) || {};
+  let changed = false;
+  for (const name of Object.keys(BUILTIN_TPLS)) {
+    const b = BUILTIN_TPLS[name];
+    if (loadedTemplates[name] && st[name] === b.ver) continue;
+    try {
+      const r = await fetch(b.url + '?v=' + b.ver, { cache: 'no-store' });
+      if (!r.ok) continue;
+      const buf = await r.arrayBuffer();
+      if (buf.byteLength < 10000) continue;
+      loadedTemplates[name] = { buffer: buf, size: buf.byteLength };
+      try { await saveTemplateToDB(name, buf, buf.byteLength); } catch(e) {}
+      st[name] = b.ver; changed = true;
+      try { setTimeout(()=>{ try{ tplPush(name); }catch(e){} }, 3000); } catch(e) {}
+    } catch(e) {}
+  }
+  if (changed) { try { await saveSetting('builtinTplVer', st); } catch(e) {} try { updateTemplateUI(); buildMappingUI(); checkReady(); } catch(e) {} }
+}
+
 //============== 啟動 ==============
 window.addEventListener('load', async () => {
   try { initPuduMode(); } catch(e) {}
   const saved = await loadTemplatesFromDB();
   for (const t of saved) loadedTemplates[t.name] = { buffer: t.buffer, size: t.size };
+  try { await loadBuiltinTemplates(); } catch(e) {}
   setTimeout(()=>{
     let tk=''; try{ tk=sessionStorage.getItem('sec_tok')||''; }catch(e){}
     const miss=(typeof REQUIRED_TEMPLATES!=='undefined'?REQUIRED_TEMPLATES:[]).filter(n=>!loadedTemplates[n]);
